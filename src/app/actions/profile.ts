@@ -18,6 +18,8 @@ export type ProfilePayload = {
   discoverable: boolean;
   /** Shown when neighbours in your communities search for people. */
   searchable: boolean;
+  /** Explicit consent to show the contact to accepted connections. */
+  shareContact: boolean;
 };
 
 export type SaveResult = { ok: false; message: string };
@@ -96,7 +98,12 @@ export async function saveProfile(payload: ProfilePayload, mode: "onboarding" | 
   if (contactMethod && contactValue) {
     const { error } = await supabase
       .from("profile_contacts")
-      .insert({ user_id: viewer.id, method: contactMethod, value: contactValue });
+      .insert({
+        user_id: viewer.id,
+        method: contactMethod,
+        value: contactValue,
+        share_with_connections: payload.shareContact === true,
+      });
     if (error) return { ok: false, message: "We couldn't save your contact details. Please try again." };
   }
 

@@ -13,6 +13,7 @@ export function toPayload(state: EditorState): ProfilePayload {
     offerings: state.offerings,
     discoverable: state.discoverable,
     searchable: state.searchable,
+    shareContact: state.shareContact,
     contact: state.contactValue.trim() ? { method: state.contactMethod, value: state.contactValue } : null,
   };
 }

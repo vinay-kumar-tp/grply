@@ -45,6 +45,7 @@ async function Editor() {
         })),
         discoverable: viewer.current.discoverable,
         searchable: viewer.profile.discoverable,
+        shareContact: details.contact?.shareWithConnections ?? false,
         contact: null,
         contactMethod: details.contact?.method ?? "whatsapp",
         contactValue: details.contact?.value ?? "",

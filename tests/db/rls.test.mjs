@@ -206,68 +206,68 @@ test('only admins can change community discovery settings', async () => {
 
 // --- contacts & connections -------------------------------------------------
 
-test('contact details stay hidden until a connection is accepted', async () => {
+// Phase 3B: requests go through checked functions; contacts are owner-only and
+// reach a connection only through connection_contacts(), when shared.
+const send = (from, to, extra = {}) =>
+  as(from, () =>
+    rows(`select * from public.send_connection_request($1, $2, $3, $4)`, [to, extra.note ?? null, extra.community ?? null, extra.offering ?? null]),
+  )
+
+test('contact details stay hidden until a connection is accepted and the owner shares them', async () => {
   const before = await as(U.alice, () => rows(`select value from public.profile_contacts where user_id = $1`, [U.bob]))
   assert.equal(before.length, 0)
 
-  const [req] = await as(U.alice, () =>
-    rows(`insert into public.connection_requests (from_user, to_user, context_community_id) values ($1, $2, $3) returning id`,
-      [U.alice, U.bob, C.banyan]),
-  )
-  const pending = await as(U.alice, () => rows(`select value from public.profile_contacts where user_id = $1`, [U.bob]))
-  assert.equal(pending.length, 0, 'pending request reveals nothing')
+  const [req] = await send(U.alice, U.bob, { community: C.banyan })
+  assert.equal(req.outcome, 'sent')
+  const contacts = () => as(U.alice, () => rows(`select value from public.connection_contacts($1)`, [[U.bob]]))
+  assert.equal((await contacts()).length, 0, 'pending request reveals nothing')
 
-  await denied(
-    as(U.alice, () => db.query(`update public.connection_requests set status = 'accepted' where id = $1`, [req.id])),
+  await assert.rejects(
+    as(U.alice, () => db.query(`select public.respond_connection_request($1, true)`, [req.request_id])),
+    /not_found/,
     'sender cannot accept their own request',
   )
+  await as(U.bob, () => db.query(`select public.respond_connection_request($1, true)`, [req.request_id]))
 
-  await as(U.bob, () =>
-    db.query(`update public.connection_requests set status = 'accepted', responded_at = now() where id = $1`, [req.id]),
-  )
-  const after = await as(U.alice, () => rows(`select value from public.profile_contacts where user_id = $1`, [U.bob]))
-  assert.equal(after[0].value, '+91 98450 12345')
+  assert.equal((await contacts()).length, 0, 'accepted, but bob has not chosen to share')
+  const direct = await as(U.alice, () => rows(`select value from public.profile_contacts where user_id = $1`, [U.bob]))
+  assert.equal(direct.length, 0, 'the table itself is owner-only, even for connections')
+
+  await as(U.bob, () => db.query(`update public.profile_contacts set share_with_connections = true where user_id = $1`, [U.bob]))
+  assert.equal((await contacts())[0].value, '+91 98450 12345')
 })
 
-test('connection requests only go to people you can discover', async () => {
-  const ask = (to) =>
-    as(U.alice, () => db.query(`insert into public.connection_requests (from_user, to_user) values ($1, $2)`, [U.alice, to]))
-  await ask(U.carol) // externally discoverable: allowed
-  await denied(ask(U.dave), 'dave did not consent')
-  await denied(ask(U.erin), 'erin\'s community has discovery off')
-  await denied(ask(U.sam), 'sample person')
+test('connection requests only go to fellow members of your communities', async () => {
+  for (const [to, why] of [[U.carol, 'externally discoverable, but cross-community requests are not part of this phase'], [U.dave, 'other community'], [U.erin, 'other community'], [U.sam, 'sample person']]) {
+    await assert.rejects(send(U.alice, to), /not_available/, why)
+  }
+})
+
+test('connection requests cannot be written or changed directly', async () => {
   await denied(
-    as(U.alice, () => db.query(`insert into public.connection_requests (from_user, to_user) values ($1, $2)`, [U.bob, U.carol])),
-    'cannot send on someone else\'s behalf',
+    as(U.alice, () => db.query(`insert into public.connection_requests (from_user, to_user) values ($1, $2)`, [U.alice, U.bob])),
+    'no direct insert',
   )
-})
-
-test('an accepted external connection lets both see each other\'s full profile', async () => {
-  const [req] = await as(U.carol, () =>
-    rows(`select id from public.connection_requests where from_user = $1 and to_user = $2`, [U.alice, U.carol]),
+  await denied(
+    as(U.bob, () => db.query(`update public.connection_requests set status = 'declined' where to_user = $1`, [U.bob])),
+    'no direct update',
   )
-  const before = await as(U.alice, () => rows(`select bio from public.profiles where id = $1`, [U.carol]))
-  assert.equal(before.length, 0)
-  await as(U.carol, () => db.query(`update public.connection_requests set status = 'accepted' where id = $1`, [req.id]))
-  const after = await as(U.alice, () => rows(`select display_name from public.profiles where id = $1`, [U.carol]))
-  assert.equal(after[0].display_name, 'Carol Testkumar')
 })
 
 test('only one live connection per pair, in either direction', async () => {
+  // alice → bob was accepted earlier; bob → alice must not open a second one.
+  const [again] = await send(U.bob, U.alice)
+  assert.equal(again.outcome, 'already_connected')
   await assert.rejects(
-    // alice → bob was accepted earlier; bob → alice must not open a second one.
-    as(U.bob, () => db.query(`insert into public.connection_requests (from_user, to_user) values ($1, $2)`, [U.bob, U.alice])),
+    db.query(`insert into public.connection_requests (from_user, to_user) values ($1, $2)`, [U.bob, U.alice]),
     /duplicate key/,
+    'the unique index holds even for a direct write',
   )
 })
 
-test('connection context must be a community both people are in', async () => {
-  await denied(
-    as(U.bob, () =>
-      db.query(`insert into public.connection_requests (from_user, to_user, context_community_id) values ($1, $2, $3)`,
-        [U.bob, U.carol, C.shutter])),
-    'bob is not in Shutterbugs',
-  )
+test('connection context is always a community both people are in', async () => {
+  const [row] = await rows(`select context_community_id from public.connection_requests where from_user = $1 and to_user = $2`, [U.alice, U.bob])
+  assert.equal(row.context_community_id, C.banyan)
 })
 
 // --- requests & replies -----------------------------------------------------
@@ -368,7 +368,7 @@ test('users can record events but never read them', async () => {
     as(U.alice, () => db.query(`insert into public.events (name, user_id) values ('request.created', $1)`, [U.bob])),
     'cannot log events as someone else',
   )
-  const [{ count }] = await rows(`select count(*)::int as count from public.events where user_id = $1`, [U.alice])
+  const [{ count }] = await rows(`select count(*)::int as count from public.events where user_id = $1 and name = 'request.created'`, [U.alice])
   assert.equal(count, 1)
 })
 
@@ -381,7 +381,12 @@ test('policy helpers are not exposed as public API functions', async () => {
   )
   assert.deepEqual(
     exposed.map((r) => r.proname),
-    ['demo_sample_helpful', 'demo_sample_reply', 'helped_neighbours', 'join_community', 'preview_community', 'preview_request', 'search_external_people', 'search_knowledge', 'search_people'],
+    [
+      'block_member', 'connection_contacts', 'demo_sample_connection_request', 'demo_sample_connection_response',
+      'demo_sample_helpful', 'demo_sample_reply', 'helped_neighbours', 'join_community', 'preview_community',
+      'preview_request', 'respond_connection_request', 'search_external_people', 'search_knowledge', 'search_people',
+      'send_connection_request', 'unblock_member', 'withdraw_connection_request',
+    ],
     'only the intended RPCs live in the API-exposed schema',
   )
   await denied(

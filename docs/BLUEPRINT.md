@@ -53,7 +53,7 @@ GRPLY is one connected network of **people, needs, communities and connections**
 ### Pillar B: profiles and discovery within a community [MVP]
 - Gradual profile: name and photo, headline, bio, locality. Offerings are typed as *service, skill, product or interest*, with a note, a service area and visibility (`community`, `external` or `hidden`).
 - Onboarding takes 3 short steps and only the first is required. Prompts at natural moments, e.g. after an "I can help" reply.
-- Profile pages; people results in Find; **Connect** sends a request, and contact details are revealed only after it is accepted. This is not chat.
+- Profile pages; people results in Find; **Connect** sends a request with an optional note. After it is accepted, each person's contact appears only if they chose to share it with connections. This is not chat.
 
 ### Pillar C: cross-community discovery
 - [MVP] Data model, permissions and privacy toggles.
@@ -72,7 +72,8 @@ City-level demand insights for providers, paid local listings, qualified leads, 
 
 ## Privacy rules (enforced by row-level security; see `supabase/migrations`)
 1. Community content (requests, replies, member list, profiles) is visible to members only.
-2. Contact details live in `profile_contacts` and are visible only to the owner and to accepted connections.
+2. Contact details live in `profile_contacts`, readable directly only by the owner. An accepted connection sees a contact only through `connection_contacts()`, and only when the owner switched on **"Share it with people I accept"** (off by default; Phase 3B). Every call re-checks the connection and any block.
+2b. **Connection requests (Phase 3B).** Only to fellow members who appear in people search; never guests or sample people for real members, never across communities. All changes go through database functions (no direct writes): the recipient accepts or declines, the sender withdraws while pending, one live request per pair in either direction (a reverse request is pointed to the existing one). Notes are optional, up to 280 characters, with no phone numbers or emails. After a decline, no new request to that person for 30 days; at most 3 requests to the same person per 30 days and 20 new requests a day. **Blocking** ends any request or connection both ways and stops new ones; the blocked person is never told, and sees the same "can't send a request right now" message as after a decline. Guest demo answers and sample incoming requests are marked simulated and never counted.
 3. Cross-community: the community has `discovery_policy = 'opted_in'` **and** the member has `discoverable_externally = true` **and** the offering has `visibility = 'external'`. Outsiders only get a limited card, through `search_external_people()`.
 4. **No personal contact details in posts** (approved 7 Dec 2026). Outside recommendations show only name, trade and general area, and the database rejects phone numbers and emails in requests and replies. Contact happens through a connection (Phase 3) or by asking the recommender.
 4b. **Demo activity is never counted as traction.** The database flags every event as demo or real (guests and sample communities count as demo), and marks simulated demo replies and votes. Pilot metrics use real-member events only.

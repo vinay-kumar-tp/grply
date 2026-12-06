@@ -59,14 +59,14 @@ isOneToOne: false
                   ]
                 },"connection_requests": {
                   Row: {
-                    "context_community_id": string | null,"created_at": string,"from_user": string,"id": string,"note": string | null,"responded_at": string | null,"status": Database["public"]['Enums']["connection_status"],"to_user": string
+                    "context_community_id": string | null,"context_offering_id": string | null,"created_at": string,"from_user": string,"id": string,"is_simulated": boolean,"note": string | null,"responded_at": string | null,"status": Database["public"]['Enums']["connection_status"],"to_user": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "context_community_id"?: string | null,"created_at"?: string,"from_user": string,"id"?: string,"note"?: string | null,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["connection_status"],"to_user": string
+                    "context_community_id"?: string | null,"context_offering_id"?: string | null,"created_at"?: string,"from_user": string,"id"?: string,"is_simulated"?: boolean,"note"?: string | null,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["connection_status"],"to_user": string
                   }
                   Update: {
-                    "context_community_id"?: string | null,"created_at"?: string,"from_user"?: string,"id"?: string,"note"?: string | null,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["connection_status"],"to_user"?: string
+                    "context_community_id"?: string | null,"context_offering_id"?: string | null,"created_at"?: string,"from_user"?: string,"id"?: string,"is_simulated"?: boolean,"note"?: string | null,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["connection_status"],"to_user"?: string
                   }
                   Relationships: [
                     {
@@ -74,6 +74,12 @@ isOneToOne: false
       columns: ["context_community_id"]
 isOneToOne: false
       referencedRelation: "communities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "connection_requests_context_offering_id_fkey"
+      columns: ["context_offering_id"]
+isOneToOne: false
+      referencedRelation: "offerings"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "connection_requests_from_user_fkey"
@@ -141,6 +147,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"member_blocks": {
+                  Row: {
+                    "blocked_id": string,"blocker_id": string,"created_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "blocked_id": string,"blocker_id": string,"created_at"?: string
+                  }
+                  Update: {
+                    "blocked_id"?: string,"blocker_id"?: string,"created_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_blocks_blocked_id_fkey"
+      columns: ["blocked_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "member_blocks_blocker_id_fkey"
+      columns: ["blocker_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "community_id": string,"discoverable_externally": boolean,"joined_at": string,"role": Database["public"]['Enums']["membership_role"],"user_id": string
@@ -195,14 +227,14 @@ isOneToOne: false
                   ]
                 },"profile_contacts": {
                   Row: {
-                    "method": Database["public"]['Enums']["contact_method"],"updated_at": string,"user_id": string,"value": string
+                    "method": Database["public"]['Enums']["contact_method"],"share_with_connections": boolean,"updated_at": string,"user_id": string,"value": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "method": Database["public"]['Enums']["contact_method"],"updated_at"?: string,"user_id": string,"value": string
+                    "method": Database["public"]['Enums']["contact_method"],"share_with_connections"?: boolean,"updated_at"?: string,"user_id": string,"value": string
                   }
                   Update: {
-                    "method"?: Database["public"]['Enums']["contact_method"],"updated_at"?: string,"user_id"?: string,"value"?: string
+                    "method"?: Database["public"]['Enums']["contact_method"],"share_with_connections"?: boolean,"updated_at"?: string,"user_id"?: string,"value"?: string
                   }
                   Relationships: [
                     {
@@ -309,7 +341,21 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "demo_sample_helpful":
+            "block_member":
+{ Args: { "p_user": string }; Returns: undefined
+                           },
+"connection_contacts":
+{ Args: { "p_users": (string)[] }; Returns: {
+              "method": Database["public"]['Enums']["contact_method"],"user_id": string,"value": string
+            }[]
+                           },
+"demo_sample_connection_request":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"demo_sample_connection_response":
+{ Args: { "p_accept": boolean,"p_request": string }; Returns: Database["public"]['Enums']["connection_status"]
+                           },
+"demo_sample_helpful":
 { Args: { "p_reply": string }; Returns: boolean
                            },
 "demo_sample_reply":
@@ -331,6 +377,9 @@ isOneToOne: false
               "category_slug": string,"community_name": string,"is_sample": boolean
             }[]
                            },
+"respond_connection_request":
+{ Args: { "p_accept": boolean,"p_request": string }; Returns: Database["public"]['Enums']["connection_status"]
+                           },
 "search_external_people":
 { Args: { "p_query": string }; Returns: {
               "avatar_url": string,"community_name": string,"display_name": string,"offering_id": string,"offering_kind": Database["public"]['Enums']["offering_kind"],"offering_label": string,"user_id": string
@@ -345,6 +394,17 @@ isOneToOne: false
 { Args: { "p_community"?: string,"p_groups": (string)[],"p_limit"?: number }; Returns: {
               "avatar_url": string,"bio_terms": (string)[],"community_ids": (string)[],"display_name": string,"headline": string,"headline_terms": (string)[],"is_sample": boolean,"locality": string,"name_terms": (string)[],"offering_id": string,"offering_kind": Database["public"]['Enums']["offering_kind"],"offering_label": string,"offering_note": string,"offering_terms": (string)[],"user_id": string
             }[]
+                           },
+"send_connection_request":
+{ Args: { "p_community"?: string,"p_note"?: string,"p_offering"?: string,"p_to": string }; Returns: {
+              "outcome": string,"request_id": string
+            }[]
+                           },
+"unblock_member":
+{ Args: { "p_user": string }; Returns: undefined
+                           },
+"withdraw_connection_request":
+{ Args: { "p_request": string }; Returns: Database["public"]['Enums']["connection_status"]
                            }
           }
           Enums: {

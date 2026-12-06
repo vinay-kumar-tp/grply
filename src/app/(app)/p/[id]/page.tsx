@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
-import { ArrowLeft, Handshake } from "lucide-react";
+import { ArrowLeft, Ban } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SignedOut } from "@/components/community/no-community";
+import { ConnectButton } from "@/components/connections/connect-button";
+import { BlockButton } from "@/components/connections/request-actions";
+import { SharedContact } from "@/components/connections/shared-contact";
 import { ProfileView } from "@/components/people/profile-view";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getConnectionState, getSharedContact } from "@/lib/data/connections";
 import { getOwnProfileDetails, getPerson } from "@/lib/data/people";
 import { getHelpedCount } from "@/lib/data/requests";
 import { getViewer } from "@/lib/data/viewer";
@@ -41,10 +45,17 @@ async function Person({ params }: { params: PageProps<"/p/[id]">["params"] }) {
   if (id === viewer.id) redirect("/me");
 
   // Row-level security returns nothing unless you share a community (or are connected).
-  const [result, mine, helped] = await Promise.all([getPerson(id, viewer), getOwnProfileDetails(viewer), getHelpedCount(id)]);
+  const [result, mine, helped, connection] = await Promise.all([
+    getPerson(id, viewer),
+    getOwnProfileDetails(viewer),
+    getHelpedCount(id),
+    getConnectionState(viewer, id),
+  ]);
   if (!result) notFound();
 
-  const { person, sharedCommunities } = result;
+  const { person, sharedCommunities, discoverable } = result;
+  // Contact only through connection_contacts(), which re-checks the connection.
+  const contact = connection.kind === "connected" && !person.isSample ? await getSharedContact(id) : null;
   const context = sharedContext({
     sharedCommunities: sharedCommunities.map((c) => c.name),
     viewerInterests: mine.offerings.filter((o) => o.kind === "interest").map((o) => o.label),
@@ -55,20 +66,53 @@ async function Person({ params }: { params: PageProps<"/p/[id]">["params"] }) {
   if (helped > 0) context.unshift({ type: "helped", label: `Helped ${helped} ${helped === 1 ? "neighbour" : "neighbours"}` });
   const firstName = person.name.split(" ")[0];
 
+  const hint = {
+    none: discoverable
+      ? `${firstName}'s contact details stay private until they accept, and only if they choose to share them.`
+      : `${firstName} isn't taking new connection requests right now.`,
+    requested: `Waiting for ${firstName} to answer your request.`,
+    incoming: `${firstName} asked to connect with you.`,
+    connected: `You and ${firstName} are connected.`,
+    blocked: "",
+  }[connection.kind];
+
   return (
-    <ProfileView
-      person={person}
-      context={context}
-      footer={
-        <div className="flex items-start gap-3">
-          <Handshake aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-600" />
-          <p className="text-sm text-ink-muted">
-            <span className="font-semibold text-ink">Asking {firstName} to connect</span> arrives in Phase 3.
-            Their contact details stay private until they accept.
-          </p>
-        </div>
-      }
-    />
+    <>
+      <ProfileView
+        person={person}
+        context={context}
+        footer={
+          connection.kind === "blocked" ? (
+            <p className="flex items-start gap-3 text-sm text-ink-muted">
+              <Ban aria-hidden className="mt-0.5 size-5 shrink-0 text-ink-subtle" />
+              <span>
+                You&apos;ve blocked {firstName}. Neither of you can ask the other to connect, and they can&apos;t see
+                any contact you shared.
+              </span>
+            </p>
+          ) : (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                {(discoverable || connection.kind !== "none") && (
+                  <ConnectButton
+                    person={{ id: person.id, name: person.name }}
+                    state={connection}
+                    communityId={sharedCommunities[0]?.id ?? null}
+                  />
+                )}
+                <p className="min-w-0 flex-1 basis-56 text-sm text-ink-muted">{hint}</p>
+              </div>
+              {connection.kind === "connected" && (
+                <SharedContact contact={contact} name={person.name} isSample={person.isSample} />
+              )}
+            </div>
+          )
+        }
+      />
+      <div className="mt-4 flex justify-center">
+        <BlockButton userId={person.id} name={person.name} blocked={connection.kind === "blocked"} />
+      </div>
+    </>
   );
 }
 

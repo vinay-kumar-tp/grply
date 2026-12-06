@@ -305,8 +305,8 @@ export function PrivacySection({
         <li className="flex gap-3">
           <Lock aria-hidden className="mt-0.5 size-4 shrink-0 text-primary-600" />
           <span>
-            <span className="font-semibold text-ink">Your contact details</span> stay hidden until you accept
-            someone&apos;s request to connect.
+            <span className="font-semibold text-ink">Your contact details</span> are never shown on your profile.
+            People you accept as connections see them only if you choose to share below.
           </span>
         </li>
       </ul>
@@ -338,6 +338,16 @@ export function PrivacySection({
           inputMode={state.contactMethod === "email" ? "email" : "tel"}
           placeholder={state.contactMethod === "email" ? "you@example.com" : "+91 98450 12345"}
           onChange={(e) => setState((s) => ({ ...s, contactValue: e.target.value }))}
+        />
+        <Switch
+          checked={state.shareContact}
+          onChange={(shareContact) => setState((s) => ({ ...s, shareContact }))}
+          label="Share it with people I accept"
+          description={
+            state.shareContact
+              ? "Only people whose request you accept, or who accept yours, can see it. Turn this off any time and it disappears for them straight away."
+              : "Off: nobody sees it, not even your connections."
+          }
         />
       </div>
 

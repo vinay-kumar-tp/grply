@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { CheckCircle2, Globe2, Lock, LogOut, Pencil, PlugZap, Search } from "lucide-react";
+import { CheckCircle2, ChevronRight, Globe2, Handshake, Lock, LogOut, Pencil, PlugZap, Search } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { exitDemo } from "@/app/actions/community";
@@ -9,6 +10,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { countIncoming } from "@/lib/data/connections";
 import { getOwnProfileDetails } from "@/lib/data/people";
 import { getHelpedCount } from "@/lib/data/requests";
 import { getViewer } from "@/lib/data/viewer";
@@ -44,7 +46,11 @@ async function Me({ searchParams }: { searchParams: PageProps<"/me">["searchPara
   if (!viewer.profile.onboarded) redirect("/onboarding");
 
   const saved = (await searchParams).saved === "1";
-  const [{ offerings, contact }, helped] = await Promise.all([getOwnProfileDetails(viewer), getHelpedCount(viewer.id)]);
+  const [{ offerings, contact }, helped, waiting] = await Promise.all([
+    getOwnProfileDetails(viewer),
+    getHelpedCount(viewer.id),
+    countIncoming(viewer.id),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -76,6 +82,29 @@ async function Me({ searchParams }: { searchParams: PageProps<"/me">["searchPara
         }
       />
 
+      <Link
+        href="/me/connections"
+        className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-5 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-soft sm:p-6"
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-600">
+          <Handshake aria-hidden className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-bold">Connections</span>
+          <span className="block text-sm text-ink-muted">
+            {waiting > 0
+              ? `${waiting} ${waiting === 1 ? "neighbour is" : "neighbours are"} waiting for your answer`
+              : "Requests and the people you're connected with"}
+          </span>
+        </span>
+        {waiting > 0 && (
+          <span className="grid h-6 min-w-6 place-items-center rounded-full bg-primary-600 px-2 text-xs font-bold text-white">
+            {waiting}
+          </span>
+        )}
+        <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-subtle" />
+      </Link>
+
       <section className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
         <h2 className="text-lg font-bold">Your privacy</h2>
         <ul className="mt-3 flex flex-col gap-3 text-[15px] text-ink-muted">
@@ -83,9 +112,11 @@ async function Me({ searchParams }: { searchParams: PageProps<"/me">["searchPara
             <Lock aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-600" />
             <span>
               {contact ? (
-                <>
-                  Your {contactLabels[contact.method]} is saved and stays hidden until you accept a connection.
-                </>
+                contact.shareWithConnections ? (
+                  <>Your {contactLabels[contact.method]} is shared only with people you&apos;re connected with.</>
+                ) : (
+                  <>Your {contactLabels[contact.method]} is saved but not shared with anyone, not even connections.</>
+                )
               ) : (
                 "You haven't added a contact method. Nobody can see one."
               )}

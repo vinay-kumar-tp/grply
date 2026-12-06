@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight, HandHeart, Heart, PartyPopper } from "lucide-react";
+import { ArrowRight, ChevronRight, Handshake, HandHeart, Heart, PartyPopper } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -9,6 +9,7 @@ import { RequestCard } from "@/components/domain/request-card";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
 import { ButtonLink } from "@/components/ui/button";
 import { LoadingList, Skeleton } from "@/components/ui/skeleton";
+import { countIncoming } from "@/lib/data/connections";
 import { getCommunityMembers } from "@/lib/data/people";
 import { getFeed } from "@/lib/data/requests";
 import { matchNeeds } from "@/lib/requests/matching";
@@ -51,10 +52,11 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
 
   const welcome = (await searchParams).welcome === "1";
   const community = viewer.current;
-  const [members, latest, open] = await Promise.all([
+  const [members, latest, open, waiting] = await Promise.all([
     getCommunityMembers(community, viewer),
     getFeed(community, { limit: 3 }),
     getFeed(community, { status: "open", limit: 50 }),
+    countIncoming(viewer.id),
   ]);
   const me = members.find((m) => m.id === viewer.id);
   const myHelp = (me?.offerings ?? []).filter((o) => o.kind !== "interest");
@@ -120,6 +122,24 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
           {community.isSample && " (sample)"}.
         </p>
       </header>
+
+      {waiting > 0 && (
+        <Link
+          href="/me/connections"
+          className="-mt-4 flex items-center gap-4 rounded-2xl border border-primary-200 bg-primary-50 p-4 transition-colors hover:bg-primary-100"
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-full bg-surface text-primary-600">
+            <Handshake aria-hidden className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold text-primary-900">
+              {waiting === 1 ? "A neighbour wants to connect" : `${waiting} neighbours want to connect`}
+            </span>
+            <span className="block text-sm text-primary-800">See their note, then accept or decline.</span>
+          </span>
+          <ChevronRight aria-hidden className="size-5 shrink-0 text-primary-700" />
+        </Link>
+      )}
 
       <section aria-labelledby="needs">
         <div className="mb-4">

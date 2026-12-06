@@ -126,9 +126,13 @@ test('guests discover only sample people beyond their community', async () => {
 
 test('nobody can send a connection request to a guest', async () => {
   await assert.rejects(
+    as(U.guestTwo, () => db.query(`select * from public.send_connection_request($1)`, [U.guestOne])),
+    /not_available/,
+  )
+  await assert.rejects(
     as(U.guestTwo, () =>
       db.query(`insert into public.connection_requests (from_user, to_user) values ($1, $2)`, [U.guestTwo, U.guestOne])),
-    /row-level security/,
+    /permission denied/,
   )
 })
 

@@ -18,7 +18,7 @@ export type PersonResult = {
   headlineWords: string[];
   /** Where the words were found, e.g. ["their name", "what they offer"]. */
   reasons: string[];
-  offering: { kind: OfferingKind; label: string; note: string | null } | null;
+  offering: { id: string | null; kind: OfferingKind; label: string; note: string | null } | null;
 };
 
 export type PeopleSearch = { words: string[]; results: PersonResult[] };
@@ -60,7 +60,7 @@ export async function searchPeople(
       reasons: p.reasons,
       offering:
         p.offering_kind && p.offering_label
-          ? { kind: p.offering_kind, label: p.offering_label, note: p.offering_note }
+          ? { id: p.offering_id, kind: p.offering_kind, label: p.offering_label, note: p.offering_note }
           : null,
     })),
   };

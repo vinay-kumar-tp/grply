@@ -4,6 +4,8 @@ import { Marked } from "@/components/domain/marked";
 import { Avatar } from "@/components/ui/avatar";
 import { CommunityBadge, SampleBadge } from "@/components/ui/badge";
 import { OfferingChip } from "@/components/ui/chip";
+import { ConnectButton } from "@/components/connections/connect-button";
+import type { ConnectionState } from "@/lib/connections/rules";
 import type { PersonResult } from "@/lib/data/people-search";
 
 /** "a", "a and b", "a, b and c" */
@@ -14,25 +16,35 @@ function joinReasons(reasons: string[]) {
 
 /**
  * One person in people search: who they are, the offering that matched,
- * and in plain words why they showed up. No contact details, no scores.
+ * and in plain words why they showed up, with Connect. No contact details,
+ * no scores. The name links to the profile and stretches over the card; the
+ * Connect button sits above it.
  */
 export function PersonResultCard({
   person,
   communityName,
+  connection,
+  communityId,
 }: {
   person: PersonResult;
   /** Shown when the viewer belongs to more than one community. */
   communityName?: string;
+  connection: ConnectionState;
+  communityId?: string | null;
 }) {
   return (
-    <Link
-      href={`/p/${person.id}`}
-      className="flex gap-3.5 rounded-2xl border border-line bg-surface p-4 transition-[border-color,box-shadow,transform] duration-150 hover:border-line-strong hover:shadow-soft active:scale-[0.995] sm:gap-4"
-    >
+    <article className="relative flex gap-3.5 rounded-2xl border border-line bg-surface p-4 transition-[border-color,box-shadow] duration-150 hover:border-line-strong hover:shadow-soft sm:gap-4">
       <Avatar name={person.name} src={person.avatarUrl} size="lg" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <h3 className="truncate text-[17px] font-bold text-ink">{person.name}</h3>
+          <h3 className="truncate text-[17px] font-bold text-ink">
+            <Link
+              href={`/p/${person.id}`}
+              className="rounded after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none focus-visible:after:ring-4 focus-visible:after:ring-primary-500/30"
+            >
+              {person.name}
+            </Link>
+          </h3>
           {person.isSample && <SampleBadge />}
         </div>
         {person.headline && (
@@ -65,7 +77,19 @@ export function PersonResultCard({
           )}
           {communityName && <CommunityBadge name={communityName} />}
         </div>
+
+        {connection.kind !== "blocked" && (
+          <div className="relative z-10 mt-3">
+            <ConnectButton
+              person={{ id: person.id, name: person.name }}
+              state={connection}
+              offering={person.offering?.id ? { id: person.offering.id, label: person.offering.label } : null}
+              communityId={communityId ?? null}
+              size="sm"
+            />
+          </div>
+        )}
       </div>
-    </Link>
+    </article>
   );
 }

@@ -24,6 +24,7 @@ import { FilterLink, FilterRow } from "@/components/ui/filter-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { SearchBar } from "@/components/ui/search-bar";
 import { LoadingList } from "@/components/ui/skeleton";
+import { getConnectionStates } from "@/lib/data/connections";
 import { searchPeople, type PersonResult } from "@/lib/data/people-search";
 import { searchKnowledge, withBestReplies, type KnowledgeResult } from "@/lib/data/search";
 import { getViewer, type Viewer } from "@/lib/data/viewer";
@@ -257,6 +258,10 @@ async function PeopleResults({
   }
 
   const shown = results.slice(0, preview ? PREVIEW_PEOPLE : page * PAGE_SIZE);
+  const connections = await getConnectionStates(
+    viewer,
+    shown.map((p) => p.id),
+  );
 
   return (
     <section aria-label="People" className="flex flex-col gap-3">
@@ -275,7 +280,12 @@ async function PeopleResults({
       <ul className="flex flex-col gap-3">
         {shown.map((person) => (
           <li key={person.id}>
-            <PersonResultCard person={person} communityName={communityLabel(person, viewer)} />
+            <PersonResultCard
+              person={person}
+              communityName={communityLabel(person, viewer)}
+              communityId={person.communityIds.find((id) => id === viewer.current?.id) ?? person.communityIds[0]}
+              connection={connections.get(person.id) ?? { kind: "none" }}
+            />
           </li>
         ))}
       </ul>
