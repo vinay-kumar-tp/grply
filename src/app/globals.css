@@ -1,0 +1,122 @@
+@import "tailwindcss";
+
+/*
+ * GRPLY design tokens
+ * Personality: a warm, capable neighbour. Calm, trustworthy, a little joyful.
+ * Peacock teal carries actions and identity; marigold is a sparing accent
+ * (solved states, highlights); warm paper background; near-black ink.
+ */
+
+@theme {
+  /* Surfaces & ink */
+  --color-paper: #faf7f2;
+  --color-surface: #ffffff;
+  --color-sunken: #f3eee6;
+  --color-line: #e7e0d5;
+  --color-line-strong: #d6cdbf;
+  --color-ink: #1b1a17;
+  --color-ink-muted: #5c574f;
+  --color-ink-subtle: #736c61;
+
+  /* Primary: peacock teal (600 is the brand colour, 7:1 on white) */
+  --color-primary-50: #edf7f6;
+  --color-primary-100: #d2ebe9;
+  --color-primary-200: #a6d6d4;
+  --color-primary-300: #6fb9b8;
+  --color-primary-400: #3c9a9b;
+  --color-primary-500: #1d7f82;
+  --color-primary-600: #13666b;
+  --color-primary-700: #0f5257;
+  --color-primary-800: #0d4247;
+  --color-primary-900: #0b363a;
+  --color-primary-950: #062124;
+
+  /* Accent: marigold (use sparingly; 300 as fill with ink text) */
+  --color-marigold-50: #fff8eb;
+  --color-marigold-100: #feecc6;
+  --color-marigold-200: #fdd88a;
+  --color-marigold-300: #fbc04f;
+  --color-marigold-400: #f6a623;
+  --color-marigold-500: #e58c0c;
+  --color-marigold-600: #c26c07;
+  --color-marigold-700: #9a5009;
+  --color-marigold-800: #7c3f0e;
+
+  /* Feedback */
+  --color-success-50: #ecf7f0;
+  --color-success-600: #1f7a4d;
+  --color-success-700: #186240;
+  --color-danger-50: #fdf0ee;
+  --color-danger-600: #b42318;
+  --color-danger-700: #912018;
+
+  /* Type scale (body never below 16px on inputs) */
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.3;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 1.2;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 1.12;
+  --text-4xl: 3rem;
+  --text-4xl--line-height: 1.05;
+
+  /* Depth: borders first, soft shadows only for lift */
+  --shadow-soft: 0 1px 2px rgb(27 26 23 / 0.04), 0 4px 16px -6px rgb(27 26 23 / 0.1);
+  --shadow-lift: 0 2px 4px rgb(27 26 23 / 0.06), 0 12px 28px -8px rgb(19 102 107 / 0.35);
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  --animate-fade-up: fade-up 220ms var(--ease-out-soft) both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
+/* Font variables are set on <html> by next/font, so reference them inline. */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-jakarta), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    text-wrap: balance;
+  }
+
+  ::selection {
+    @apply bg-primary-100 text-primary-900;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary-500;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

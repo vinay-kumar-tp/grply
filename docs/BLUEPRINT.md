@@ -1,0 +1,89 @@
+# GRPLY implementation blueprint
+
+> Approved by the founder on 6 December 2026. This is the source of truth for scope and the build order.
+> Precedence (from `CLAUDE.md`): latest founder decision → `CLAUDE.md` → this blueprint → `README.md` → `project_objective.md` → code.
+
+**Labels:** **[MVP]** confirmed requirement · **[MVP+]** enhancement if time allows · **[Future]** long-term vision · **[Hypothesis]** unvalidated business idea.
+
+## Product in one line
+
+GRPLY is one connected network of **people, needs, communities and connections**. Its core is a single search ("Find") that returns, together, the neighbours who offer something, past answers, open requests and (with permission) people in other communities.
+
+## Approved decisions
+
+| Area | Decision |
+|---|---|
+| Segment | Bengaluru residential communities |
+| Platform | Mobile-first responsive web app (Next.js + TypeScript, App Router) |
+| Styling | Tailwind CSS with our own components; Radix primitives where useful |
+| Backend | Supabase (Postgres, Auth, Storage), hosted on Vercel |
+| Search | Postgres full-text search plus trigram matching (no AI) |
+| Sign-in | Google, with an email link as fallback |
+| Joining | Open joining through an invite link or code for the pilot |
+| Outside recommendations | Contact details for people outside GRPLY may be shared inside the community, never through public or cross-community search |
+| Cross-community discovery | Off by default; needs both the community's permission and the member's consent |
+| Language | English-first |
+| WhatsApp | Shareable links only; no API, no chat import |
+| Payments and ads | None in the MVP |
+
+## Navigation
+
+`Home · Find · [+ Ask] · Community · Me`. On phones this is a bottom bar with Ask raised in the centre. Tablets get a compact left rail, desktops a full rail. Find is the only search.
+
+## Feature scope
+
+### Pillar A: requests and community knowledge [MVP]
+- Join by invite link or code. A preview (name, locality, member count) shows before sign-in, with no content.
+- Ask: one line, then category, then optional details. As you type, show **similar past requests** and **neighbours who offer this**.
+- Thread with three reply kinds: *Answer*, *Recommend someone* (a member, or an outside person with optional phone), *I can help* (self-offer).
+- Helpful votes (one per person, not on your own reply). The asker marks **solved** and picks the reply that helped.
+- Share to WhatsApp with prefilled text. Link previews show only the community and category, never private text.
+- Report content; admins can hide it.
+- **Demand Pulse** [MVP]: top categories in the last 30 days with trend and answer rate, plus a *supply gap* (needs no member offers). A category shows only once it has 3 or more requests.
+
+### Pillar B: profiles and discovery within a community [MVP]
+- Gradual profile: name and photo, headline, bio, locality. Offerings are typed as *service, skill, product or interest*, with a note, a service area and visibility (`community`, `external` or `hidden`).
+- Onboarding takes 3 short steps and only the first is required. Prompts at natural moments, e.g. after an "I can help" reply.
+- Profile pages; people results in Find; **Connect** sends a request, and contact details are revealed only after it is accepted. This is not chat.
+
+### Pillar C: cross-community discovery
+- [MVP] Data model, permissions and privacy toggles.
+- [MVP+] A demo section in Find, "Beyond your community", shown with **sample communities only**.
+- [Future] Discovering whole communities, and partnerships between them.
+
+### Mutual-connection context
+- [MVP] Real signals only: shared community, number of shared communities, shared interest, "Recommended by X" (labelled as an opinion), "Helped N neighbours" (counted from solved replies).
+- [Future] "N mutual connections", once accepted connections exist. Never a trust score, and never "verified" without a real verification process.
+
+### Not now
+Chat or DMs, WhatsApp API or chat import, payments, advertising, AI recommendations, complex ranking, public access to private data, business dashboards, gamification, society management or billing.
+
+### Hypotheses (not to be built yet)
+City-level demand insights for providers, paid local listings, qualified leads, niche community partnerships.
+
+## Privacy rules (enforced by row-level security; see `supabase/migrations`)
+1. Community content (requests, replies, member list, profiles) is visible to members only.
+2. Contact details live in `profile_contacts` and are visible only to the owner and to accepted connections.
+3. Cross-community: the community has `discovery_policy = 'opted_in'` **and** the member has `discoverable_externally = true` **and** the offering has `visibility = 'external'`. Outsiders only get a limited card, through `search_external_people()`.
+4. Outside contact details in replies never leave the community.
+5. Demand Pulse shows counts only, from 3 requests up.
+6. Sample communities never mix with real ones, in search or in connections.
+7. Leaving a community hides you there. Deleting your account removes your profile and offerings, and anonymises your posts.
+
+## Sample data
+Real pilot users never see sample data. Sample communities are flagged `is_sample`, fictional, and shown only to a demo account. Every sample card carries a **Sample** badge, and sample people cannot be contacted.
+
+## Phases
+
+| Phase | Delivers |
+|---|---|
+| 0 · Foundation | Project setup, design system and style tile, app shell, Supabase auth, schema with row-level security and tests |
+| 1 · Join and profile | Invite link, code and QR; join preview; onboarding; profile; privacy settings; community switcher |
+| 2 · Requests | Ask with suggestions; feed; thread; reply kinds; helpful votes; solved; share; report |
+| 3 · Find and connect | Unified search; people cards; profiles; connection requests; contact reveal |
+| 4 · Pulse and pilot readiness | Demand Pulse; in-app notifications; feedback button; event logging; admin basics → **start the pilot** |
+| 5 · Network demo | Cross-community demo with sample communities; Demo mode; context chips |
+| 6 · Polish and evidence | Fixes from pilot feedback, QA, demo script, metrics summary |
+
+## Pilot plan (summary)
+1–2 Bengaluru societies, each with a champion. Before launch, members post 15–20 real recommendations themselves (nothing is scraped from WhatsApp). Launch through the society's WhatsApp group and a QR poster. Measure from `events`: join rate, profiles with offerings, requests per week, % answered within 24h, time to first reply, searches leading to a profile, connections accepted, shares, and 7-day return. Collect feedback with a prompt when a request is solved, a feedback button and 6–8 interviews. Keep a weekly "we heard → we changed" log for the evaluation.
