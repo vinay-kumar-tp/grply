@@ -195,3 +195,19 @@ test('a shared link reveals only community and category, never the content', asy
   const outsider = await as(U.g1, () => rows(`select id from public.requests where id = $1`, [R.realQ]))
   assert.equal(outsider.length, 0, 'having the link does not grant access')
 })
+
+// --- app and database agree on contact details --------------------------------
+
+test('the Ask form and the database use the same contact-detail rule', async () => {
+  const { hasContactInfo } = await import('../../src/lib/requests/contact.ts')
+  const samples = [
+    'Call me on 98450 12345', 'WhatsApp +91-98450-12345', '+91 (984) 501-2345', 'landline 080 2345 6789',
+    'mail asha@gmail.com', 'ASHA.K@Example.co.in',
+    'Budget around ₹68,000', 'Class 8–12, flat C-1204, 2 hours', 'Pincode 560011, 4th Block',
+    'Between 6 and 9 pm, 2 days a week', 'Year 2021, 9,000 km', 'Maths tutor for Class 8',
+  ]
+  for (const text of samples) {
+    const [{ db_says }] = await rows(`select private.has_contact_info($1) as db_says`, [text])
+    assert.equal(hasContactInfo(text), db_says, text)
+  }
+})

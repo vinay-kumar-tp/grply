@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inbox, SearchX } from "lucide-react";
+import { CheckCircle2, Inbox, SearchX } from "lucide-react";
 import { Suspense } from "react";
 import { categories, type CategorySlug } from "@/components/domain/category-icon";
 import { RequestCard } from "@/components/domain/request-card";
@@ -7,7 +7,8 @@ import { CommunityTop } from "@/components/community/community-top";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
 import { EmptyState } from "@/components/ui/empty-state";
 import { FilterLink, FilterRow } from "@/components/ui/filter-link";
-import { ComingNext } from "@/components/ui/page-header";
+import { Notice } from "@/components/ui/notice";
+import { ButtonLink } from "@/components/ui/button";
 import { LoadingList, Skeleton } from "@/components/ui/skeleton";
 import { countMembers } from "@/lib/data/people";
 import { getFeed, getFeedCategories, type RequestStatus } from "@/lib/data/requests";
@@ -67,6 +68,13 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/community">["s
   return (
     <>
       <CommunityTop community={community} memberCount={memberCount} active="requests" />
+      {params.deleted === "1" && (
+        <div className="mb-5">
+          <Notice tone="success" icon={CheckCircle2}>
+            <span className="font-semibold">Request deleted.</span> It no longer appears anywhere in GRPLY.
+          </Notice>
+        </div>
+      )}
 
       {feedCategories.length > 0 && (
         <div className="mb-5 flex flex-col gap-3">
@@ -108,6 +116,7 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/community">["s
               status={item.status}
               author={{ name: item.author?.name ?? "Former member", avatarUrl: item.author?.avatarUrl }}
               postedAgo={timeAgo(item.createdAt)}
+              edited={item.edited}
               replyCount={item.replyCount}
               helpfulCount={item.helpfulCount}
               solvedBy={item.solvedBy}
@@ -120,9 +129,8 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/community">["s
           <p>Try another topic, or switch back to all requests.</p>
         </EmptyState>
       ) : (
-        <EmptyState icon={Inbox} title="No requests yet">
-          <p>Nobody in {community.name} has asked anything yet.</p>
-          <ComingNext>Asking your community opens in the next update</ComingNext>
+        <EmptyState icon={Inbox} title="No requests yet" action={<ButtonLink href="/ask">Ask the first question</ButtonLink>}>
+          <p>Nobody in {community.name} has asked anything yet. Your question could start it.</p>
         </EmptyState>
       )}
     </>

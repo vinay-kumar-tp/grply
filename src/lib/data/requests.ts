@@ -12,6 +12,7 @@ export type FeedItem = {
   categorySlug: CategorySlug;
   status: RequestStatus;
   createdAt: string;
+  edited: boolean;
   author: { id: string; name: string; avatarUrl: string | null } | null;
   replyCount: number;
   helpfulCount: number;
@@ -33,7 +34,7 @@ export async function getFeed(
   let query = supabase
     .from("requests")
     .select(
-      `id, title, body, category_slug, status, created_at, solved_reply_id,
+      `id, title, body, category_slug, status, created_at, edited_at, solved_reply_id,
        author:profiles!requests_author_id_fkey(id, display_name, avatar_url),
        replies:replies!replies_request_id_fkey(id, author:profiles!replies_author_id_fkey(display_name), helpful_votes(count))`,
     )
@@ -54,6 +55,7 @@ export async function getFeed(
       categorySlug: asCategory(row.category_slug),
       status: row.status,
       createdAt: row.created_at,
+      edited: row.edited_at !== null,
       author: row.author ? { id: row.author.id, name: row.author.display_name, avatarUrl: row.author.avatar_url } : null,
       replyCount: replies.length,
       helpfulCount: replies.reduce((sum, r) => sum + (r.helpful_votes?.[0]?.count ?? 0), 0),

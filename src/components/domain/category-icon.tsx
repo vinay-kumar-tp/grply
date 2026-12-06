@@ -15,26 +15,34 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
+import { CATEGORY_LABELS, type CategorySlug } from "@/lib/categories";
 
-// Mirrors the `categories` table seeded in the foundation migration.
-export const categories = {
-  tutors: { label: "Tutors & classes", icon: GraduationCap },
-  "home-repair": { label: "Home repair", icon: Wrench },
-  health: { label: "Health & doctors", icon: Stethoscope },
-  food: { label: "Food & tiffin", icon: CookingPot },
-  beauty: { label: "Beauty & wellness", icon: Sparkles },
-  creative: { label: "Design & creative", icon: Palette },
-  "tech-help": { label: "Tech help", icon: Laptop },
-  vehicles: { label: "Vehicles", icon: Bike },
-  "buy-sell": { label: "Buy, sell & lend", icon: Package },
-  "kids-family": { label: "Kids & family", icon: Baby },
-  pets: { label: "Pets", icon: PawPrint },
-  "lost-found": { label: "Lost & found", icon: Search },
-  events: { label: "Events & activities", icon: PartyPopper },
-  other: { label: "Other", icon: CircleHelp },
-} satisfies Record<string, { label: string; icon: LucideIcon }>;
+export type { CategorySlug };
 
-export type CategorySlug = keyof typeof categories;
+const icons: Record<CategorySlug, LucideIcon> = {
+  tutors: GraduationCap,
+  "home-repair": Wrench,
+  health: Stethoscope,
+  food: CookingPot,
+  beauty: Sparkles,
+  creative: Palette,
+  "tech-help": Laptop,
+  vehicles: Bike,
+  "buy-sell": Package,
+  "kids-family": Baby,
+  pets: PawPrint,
+  "lost-found": Search,
+  events: PartyPopper,
+  other: CircleHelp,
+};
+
+// Labels come from the shared list in lib/categories.ts.
+export const categories = Object.fromEntries(
+  (Object.keys(CATEGORY_LABELS) as CategorySlug[]).map((slug) => [
+    slug,
+    { label: CATEGORY_LABELS[slug], icon: icons[slug] },
+  ]),
+) as Record<CategorySlug, { label: string; icon: LucideIcon }>;
 
 export function CategoryLabel({ slug }: { slug: CategorySlug }) {
   const { label, icon: Icon } = categories[slug];

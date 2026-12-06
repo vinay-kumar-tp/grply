@@ -216,6 +216,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
                 status={item.status}
                 author={{ name: item.author?.name ?? "Former member", avatarUrl: item.author?.avatarUrl }}
                 postedAgo={timeAgo(item.createdAt)}
+                edited={item.edited}
                 replyCount={item.replyCount}
                 helpfulCount={item.helpfulCount}
                 solvedBy={item.solvedBy}

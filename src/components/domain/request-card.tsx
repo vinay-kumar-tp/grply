@@ -12,6 +12,8 @@ export type RequestCardProps = {
   status: "open" | "solved";
   author: { name: string; avatarUrl?: string | null };
   postedAgo: string;
+  /** Show "edited" after the time when the asker changed the request. */
+  edited?: boolean;
   replyCount: number;
   /** Total helpful votes across the replies. */
   helpfulCount?: number;
@@ -28,6 +30,7 @@ export function RequestCard({
   status,
   author,
   postedAgo,
+  edited = false,
   replyCount,
   helpfulCount = 0,
   solvedBy,
@@ -61,6 +64,7 @@ export function RequestCard({
             <span className="font-semibold text-ink">{author.name}</span>
             <span aria-hidden> · </span>
             {postedAgo}
+            {edited && " · edited"}
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-3 text-sm font-semibold text-ink-muted">

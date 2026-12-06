@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import { ArrowLeft, CheckCircle2, FlaskConical, Lock, MessageCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, FlaskConical, Lock, MessageCircle, PartyPopper, Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CategoryLabel, categories } from "@/components/domain/category-icon";
+import { ClearAskDraft } from "@/components/knowledge/clear-ask-draft";
+import { DeleteRequestButton } from "@/components/knowledge/delete-request";
 import { ReplyCard } from "@/components/knowledge/reply-card";
+import { Notice } from "@/components/ui/notice";
 import { Avatar } from "@/components/ui/avatar";
 import { SampleBadge, StatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -20,7 +23,7 @@ export const metadata: Metadata = { title: "Request" };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default function RequestPage({ params }: PageProps<"/r/[id]">) {
+export default function RequestPage({ params, searchParams }: PageProps<"/r/[id]">) {
   return (
     <>
       <Link
@@ -31,14 +34,21 @@ export default function RequestPage({ params }: PageProps<"/r/[id]">) {
         Requests
       </Link>
       <Suspense fallback={<RequestSkeleton />}>
-        <RequestView params={params} />
+        <RequestView params={params} searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-async function RequestView({ params }: { params: PageProps<"/r/[id]">["params"] }) {
+async function RequestView({
+  params,
+  searchParams,
+}: {
+  params: PageProps<"/r/[id]">["params"];
+  searchParams: PageProps<"/r/[id]">["searchParams"];
+}) {
   const { id } = await params;
+  const flags = await searchParams;
   if (!UUID.test(id)) notFound();
 
   const [viewer, request] = await Promise.all([getViewer(), getRequest(id)]);
@@ -47,9 +57,28 @@ async function RequestView({ params }: { params: PageProps<"/r/[id]">["params"] 
   const askerFirst = request.author?.name.split(" ")[0] ?? "the asker";
   const solution = request.replies.find((r) => r.id === request.solvedReplyId);
   const sampleBy = (authorId: string | undefined) => request.isSample && authorId !== viewer?.id;
+  const isOwner = Boolean(viewer && request.author?.id === viewer.id);
+  const replyCount = request.replies.length;
 
   return (
     <div className="flex flex-col gap-6">
+      {flags.posted === "1" && isOwner && (
+        <>
+          <ClearAskDraft communityId={request.communityId} />
+          <Notice tone="success" icon={PartyPopper}>
+            <span className="font-semibold">Your request is live in {request.communityName}.</span>{" "}
+            {viewer?.isGuest
+              ? "Demo: only you can see it. In a real community, neighbours would see it in the Requests feed."
+              : "Neighbours will see it in the Requests feed."}
+          </Notice>
+        </>
+      )}
+      {flags.edited === "1" && isOwner && (
+        <Notice tone="success" icon={CheckCircle2}>
+          <span className="font-semibold">Changes saved.</span> Your request now shows as edited.
+        </Notice>
+      )}
+
       <article className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CategoryLabel slug={request.categorySlug} />
@@ -84,6 +113,22 @@ async function RequestView({ params }: { params: PageProps<"/r/[id]">["params"] 
         </div>
 
         {request.body && <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-ink">{request.body}</p>}
+
+        {isOwner && (
+          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+            <span className="mr-auto text-xs font-semibold uppercase tracking-wider text-ink-subtle">Your request</span>
+            <ButtonLink href={`/r/${request.id}/edit`} variant="secondary" size="sm" icon={<Pencil aria-hidden className="size-4" />}>
+              Edit
+            </ButtonLink>
+            {replyCount === 0 && <DeleteRequestButton requestId={request.id} />}
+            {replyCount > 0 && (
+              <p className="basis-full text-sm text-ink-muted">
+                {replyCount === 1 ? "A neighbour has" : `${replyCount} neighbours have`} replied, so this discussion stays
+                for others with the same question. Instead of deleting, you&apos;ll be able to mark it solved in the next update.
+              </p>
+            )}
+          </div>
+        )}
       </article>
 
       {solution && (
