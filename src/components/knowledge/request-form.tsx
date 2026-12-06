@@ -12,6 +12,7 @@ import { CATEGORY_SLUGS, isCategorySlug, type CategorySlug } from "@/lib/categor
 import { guessCategory } from "@/lib/requests/category-guess";
 import { REQUEST_LIMITS, validateRequest, type RequestErrors, type RequestField } from "@/lib/requests/validation";
 import { cn } from "@/lib/utils";
+import { SimilarRequests } from "./similar-requests";
 
 type Community = { id: string; name: string; isSample: boolean };
 type Values = { title: string; body: string; category: CategorySlug | "" };
@@ -268,6 +269,29 @@ function RequestFormFields({ mode, communities, currentCommunityId, initial, req
           Don&apos;t include phone numbers. Neighbours reply here, and contact stays private.
         </FieldNote>
       </div>
+
+      {/* Earlier requests that might already answer this */}
+      <SimilarRequests
+        title={values.title}
+        body={values.body}
+        communityId={community.id}
+        communityName={community.name}
+        excludeId={requestId}
+        onSolved={() => {
+          // Nothing new is posted, so the unfinished request is cleared.
+          if (mode === "create") {
+            try {
+              sessionStorage.removeItem(draftKey(community.id));
+            } catch {
+              // Storage unavailable: nothing to clear.
+            }
+            setValues(empty);
+            setCategoryChosen(false);
+            setRestored(false);
+          }
+        }}
+        onContinue={() => formRef.current?.querySelector<HTMLElement>('[data-field="title"]')?.focus()}
+      />
 
       {/* Category */}
       <fieldset className="flex flex-col gap-2">

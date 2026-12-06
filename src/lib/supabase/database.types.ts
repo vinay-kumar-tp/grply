@@ -335,6 +335,11 @@ isOneToOne: false
 { Args: { "p_query": string }; Returns: {
               "avatar_url": string,"community_name": string,"display_name": string,"offering_id": string,"offering_kind": Database["public"]['Enums']["offering_kind"],"offering_label": string,"user_id": string
             }[]
+                           },
+"search_knowledge":
+{ Args: { "p_community"?: string,"p_exclude"?: string,"p_groups": (string)[],"p_limit"?: number }; Returns: {
+              "author_id": string,"body": string,"body_terms": (string)[],"category_slug": string,"community_id": string,"community_name": string,"created_at": string,"is_sample": boolean,"reply_author": string,"reply_body": string,"reply_count": number,"reply_id": string,"reply_is_solution": boolean,"reply_terms": (string)[],"request_id": string,"status": Database["public"]['Enums']["request_status"],"title": string,"title_terms": (string)[]
+            }[]
                            }
           }
           Enums: {

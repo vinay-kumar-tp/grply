@@ -109,6 +109,12 @@ async function RequestView({
           </Notice>
         </>
       )}
+      {flags.found === "1" && (
+        <Notice tone="success" icon={CheckCircle2}>
+          <span className="font-semibold">Glad an earlier answer helped.</span> Nothing new was posted. The useful reply
+          is highlighted below.
+        </Notice>
+      )}
       {flags.edited === "1" && isOwner && (
         <Notice tone="success" icon={CheckCircle2}>
           <span className="font-semibold">Changes saved.</span> Your request now shows as edited.

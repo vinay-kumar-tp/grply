@@ -381,7 +381,7 @@ test('policy helpers are not exposed as public API functions', async () => {
   )
   assert.deepEqual(
     exposed.map((r) => r.proname),
-    ['demo_sample_helpful', 'demo_sample_reply', 'helped_neighbours', 'join_community', 'preview_community', 'preview_request', 'search_external_people'],
+    ['demo_sample_helpful', 'demo_sample_reply', 'helped_neighbours', 'join_community', 'preview_community', 'preview_request', 'search_external_people', 'search_knowledge'],
     'only the intended RPCs live in the API-exposed schema',
   )
   await denied(
