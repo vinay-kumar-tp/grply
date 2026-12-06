@@ -343,6 +343,20 @@ export function PrivacySection({
 
       <div className="rounded-2xl border border-line bg-surface p-4">
         <Switch
+          checked={state.searchable}
+          onChange={(searchable) => setState((s) => ({ ...s, searchable }))}
+          label="Show me when neighbours search for people"
+          description={
+            <>
+              Members of {communityName ?? "your communities"} can find you by name or by what you offer. Turn this off
+              to stay out of people search and the member list. Your posts still show your name.
+            </>
+          }
+        />
+      </div>
+
+      <div className="rounded-2xl border border-line bg-surface p-4">
+        <Switch
           checked={state.discoverable}
           onChange={(discoverable) =>
             setState((s) => ({
@@ -360,7 +374,11 @@ export function PrivacySection({
           description={
             <>
               They&apos;d see your first name, photo and what you offer, never your interests, bio or contact.
-              {!communityAllowsDiscovery && communityName && (
+              {!state.searchable ? (
+                <span className="mt-1 block text-marigold-800">
+                  You&apos;re hidden from people search, so nobody outside can find you either.
+                </span>
+              ) : !communityAllowsDiscovery && communityName && (
                 <span className="mt-1 block text-marigold-800">
                   {communityName} hasn&apos;t turned on discovery yet, so this only takes effect if its admin does.
                 </span>

@@ -58,11 +58,15 @@ export async function getCommunityMembers(community: ViewerCommunity, viewer: Vi
 
   const { data: memberships } = await supabase
     .from("memberships")
-    .select("user_id, role, joined_at, profiles(id, display_name, avatar_url, headline, locality, bio)")
+    .select("user_id, role, joined_at, profiles(id, display_name, avatar_url, headline, locality, bio, discoverable)")
     .eq("community_id", community.id)
     .order("joined_at");
 
-  const people = (memberships ?? []).flatMap((m) => (m.profiles ? [{ ...m.profiles, role: m.role }] : []));
+  // Members who turned off "Show me in people search" are left out of
+  // directories and suggestions (you always see yourself).
+  const people = (memberships ?? []).flatMap((m) =>
+    m.profiles && (m.profiles.discoverable || m.profiles.id === viewer.id) ? [{ ...m.profiles, role: m.role }] : [],
+  );
   if (people.length === 0) return [];
 
   const { data: offerings } = await supabase

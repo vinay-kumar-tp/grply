@@ -16,6 +16,8 @@ export type ProfilePayload = {
   contact: { method: "whatsapp" | "phone" | "email"; value: string } | null;
   /** Consent to be discoverable beyond the current community. */
   discoverable: boolean;
+  /** Shown when neighbours in your communities search for people. */
+  searchable: boolean;
 };
 
 export type SaveResult = { ok: false; message: string };
@@ -72,6 +74,7 @@ export async function saveProfile(payload: ProfilePayload, mode: "onboarding" | 
       headline: clean(payload.headline, LIMITS.headline) || null,
       locality: clean(payload.locality, LIMITS.locality) || null,
       bio: clean(payload.bio, LIMITS.bio) || null,
+      discoverable: payload.searchable !== false,
       ...(mode === "onboarding" ? { onboarded_at: new Date().toISOString() } : {}),
     })
     .eq("id", viewer.id);

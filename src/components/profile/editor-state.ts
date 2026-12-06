@@ -12,6 +12,7 @@ export function toPayload(state: EditorState): ProfilePayload {
     bio: state.bio,
     offerings: state.offerings,
     discoverable: state.discoverable,
+    searchable: state.searchable,
     contact: state.contactValue.trim() ? { method: state.contactMethod, value: state.contactValue } : null,
   };
 }

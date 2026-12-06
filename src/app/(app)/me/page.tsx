@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CheckCircle2, Globe2, Lock, LogOut, Pencil, PlugZap } from "lucide-react";
+import { CheckCircle2, Globe2, Lock, LogOut, Pencil, PlugZap, Search } from "lucide-react";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { exitDemo } from "@/app/actions/community";
@@ -92,9 +92,19 @@ async function Me({ searchParams }: { searchParams: PageProps<"/me">["searchPara
             </span>
           </li>
           <li className="flex gap-3">
+            <Search aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-600" />
+            <span>
+              {viewer.profile.discoverable
+                ? `Members of ${viewer.current.name} can find you in people search, by name or by what you offer.`
+                : "You're hidden from people search and the member list. Your posts still show your name."}
+            </span>
+          </li>
+          <li className="flex gap-3">
             <Globe2 aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-600" />
             <span>
-              {viewer.current.discoverable
+              {!viewer.profile.discoverable
+                ? "Nobody outside your communities can find you either."
+                : viewer.current.discoverable
                 ? viewer.current.discoveryPolicy === "opted_in"
                   ? "People in other communities can find what you offer (first name, photo and offerings only)."
                   : `You've allowed discovery beyond ${viewer.current.name}, but its admin hasn't turned it on, so nobody outside can find you yet.`

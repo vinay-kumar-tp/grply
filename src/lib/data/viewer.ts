@@ -32,6 +32,8 @@ export type Viewer = {
     bio: string | null;
     locality: string | null;
     onboarded: boolean;
+    /** Shown when neighbours search for people (profiles.discoverable). */
+    discoverable: boolean;
   };
   communities: ViewerCommunity[];
   /** The community the person is looking at right now. */
@@ -53,7 +55,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const [{ data: profile }, { data: memberships }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("display_name, avatar_url, headline, bio, locality, onboarded_at")
+      .select("display_name, avatar_url, headline, bio, locality, onboarded_at, discoverable")
       .eq("id", claims.sub)
       .maybeSingle(),
     supabase
@@ -104,6 +106,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
       bio: profile.bio,
       locality: profile.locality,
       onboarded: profile.onboarded_at !== null,
+      discoverable: profile.discoverable,
     },
     communities,
     current,

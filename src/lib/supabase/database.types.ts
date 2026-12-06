@@ -215,14 +215,14 @@ isOneToOne: true
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"bio": string | null,"created_at": string,"display_name": string,"headline": string | null,"id": string,"locality": string | null,"onboarded_at": string | null,"updated_at": string
+                    "avatar_url": string | null,"bio": string | null,"created_at": string,"discoverable": boolean,"display_name": string,"headline": string | null,"id": string,"locality": string | null,"onboarded_at": string | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"display_name": string,"headline"?: string | null,"id": string,"locality"?: string | null,"onboarded_at"?: string | null,"updated_at"?: string
+                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"discoverable"?: boolean,"display_name": string,"headline"?: string | null,"id": string,"locality"?: string | null,"onboarded_at"?: string | null,"updated_at"?: string
                   }
                   Update: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"display_name"?: string,"headline"?: string | null,"id"?: string,"locality"?: string | null,"onboarded_at"?: string | null,"updated_at"?: string
+                    "avatar_url"?: string | null,"bio"?: string | null,"created_at"?: string,"discoverable"?: boolean,"display_name"?: string,"headline"?: string | null,"id"?: string,"locality"?: string | null,"onboarded_at"?: string | null,"updated_at"?: string
                   }
                   Relationships: [
 
@@ -339,6 +339,11 @@ isOneToOne: false
 "search_knowledge":
 { Args: { "p_community"?: string,"p_exclude"?: string,"p_groups": (string)[],"p_limit"?: number }; Returns: {
               "author_id": string,"body": string,"body_terms": (string)[],"category_slug": string,"community_id": string,"community_name": string,"created_at": string,"is_sample": boolean,"reply_author": string,"reply_body": string,"reply_count": number,"reply_id": string,"reply_is_solution": boolean,"reply_terms": (string)[],"request_id": string,"status": Database["public"]['Enums']["request_status"],"title": string,"title_terms": (string)[]
+            }[]
+                           },
+"search_people":
+{ Args: { "p_community"?: string,"p_groups": (string)[],"p_limit"?: number }; Returns: {
+              "avatar_url": string,"bio_terms": (string)[],"community_ids": (string)[],"display_name": string,"headline": string,"headline_terms": (string)[],"is_sample": boolean,"locality": string,"name_terms": (string)[],"offering_id": string,"offering_kind": Database["public"]['Enums']["offering_kind"],"offering_label": string,"offering_note": string,"offering_terms": (string)[],"user_id": string
             }[]
                            }
           }
