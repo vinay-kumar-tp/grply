@@ -25,6 +25,9 @@ GRPLY is one connected network of **people, needs, communities and connections**
 | Language | English-first |
 | WhatsApp | Shareable links only; no API, no chat import |
 | Payments and ads | None in the MVP |
+| Demo access (decided 6 Dec 2026) | One-tap **guest demo**: a Supabase anonymous sign-in that can only join sample communities; guests never see each other |
+| Development backend (decided 6 Dec 2026) | Local Supabase in Docker for building and testing; the hosted project uses the same migrations |
+| Build priority (6 Dec 2026) | An "extreme prototype": compelling working experiences, realistic demo scenarios and polished UI, without production complexity the demo or pilot doesn't need |
 
 ## Navigation
 
@@ -71,7 +74,7 @@ City-level demand insights for providers, paid local listings, qualified leads, 
 7. Leaving a community hides you there. Deleting your account removes your profile and offerings, and anonymises your posts.
 
 ## Sample data
-Real pilot users never see sample data. Sample communities are flagged `is_sample`, fictional, and shown only to a demo account. Every sample card carries a **Sample** badge, and sample people cannot be contacted.
+Real pilot users never see sample data. Sample communities are flagged `is_sample` and are fictional (`supabase/seed.sql`: *Banyan Grove Apartments*, *Bengaluru Two-Wheeler Exchange*, *Weekend Shutterbugs*, 15 sample people). Only guests in the demo see them. Every sample card carries a **Sample** badge, and sample people cannot be contacted.
 
 ## Phases
 

@@ -129,12 +129,14 @@ test('signed-out visitors cannot read any table', async () => {
   }
 })
 
-test('signed-out visitors can preview an invite, but not a sample community', async () => {
+test('signed-out visitors can preview an invite, and see when it is a demo', async () => {
   const [preview] = await as(null, () => rows(`select * from public.preview_community('banyan01')`))
   assert.equal(preview.name, 'Banyan Grove')
   assert.equal(Number(preview.member_count), 2)
   const sample = await as(null, () => rows(`select * from public.preview_community('SAMPLE01')`))
-  assert.equal(sample.length, 0)
+  assert.equal(sample.length, 1)
+  assert.equal(sample[0].is_sample, true, 'demo invites say they are demos')
+  assert.equal(preview.is_sample, false)
 })
 
 test('signed-out visitors cannot join or search', async () => {
@@ -349,7 +351,8 @@ test('joining by invite code works for real communities only', async () => {
   assert.equal(joined.id, C.banyan)
   const visible = await as(U.erin, () => rows(`select id from public.requests`))
   assert.equal(visible.length, 2, 'new member sees the community\'s requests')
-  await assert.rejects(as(U.erin, () => rows(`select public.join_community('SAMPLE01')`)), /not valid/)
+  await assert.rejects(as(U.erin, () => rows(`select public.join_community('SAMPLE01')`)), /demo community/)
+  await assert.rejects(as(U.erin, () => rows(`select public.join_community('NOPE0000')`)), /not valid/)
   await denied(
     as(U.erin, () => db.query(`insert into public.memberships (community_id, user_id) values ($1, $2)`, [C.shutter, U.erin])),
     'memberships cannot be inserted directly',

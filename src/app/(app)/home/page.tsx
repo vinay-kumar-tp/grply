@@ -1,21 +1,213 @@
 import type { Metadata } from "next";
-import { MessagesSquare } from "lucide-react";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ComingNext, PageHeader } from "@/components/ui/page-header";
+import { ArrowRight, Heart, MessageCirclePlus, PartyPopper } from "lucide-react";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { categories, type CategorySlug } from "@/components/domain/category-icon";
+import { PersonCard } from "@/components/domain/person-card";
+import { NoCommunity, SignedOut } from "@/components/community/no-community";
+import { ButtonLink } from "@/components/ui/button";
+import { ComingNext } from "@/components/ui/page-header";
+import { LoadingList, Skeleton } from "@/components/ui/skeleton";
+import { getCommunityMembers } from "@/lib/data/people";
+import { getViewer } from "@/lib/data/viewer";
+import { sharedContext, sharedInterests } from "@/lib/people/context";
 
 export const metadata: Metadata = { title: "Home" };
 
-export default function HomePage() {
+export default function HomePage({ searchParams }: PageProps<"/home">) {
   return (
-    <>
-      <PageHeader title="Home" description="What your community is asking for, and what helped." />
-      <EmptyState icon={MessagesSquare} title="Your community's requests will appear here">
-        <p>
-          Once you join your society on GRPLY, you&apos;ll see what neighbours need, from tutors to
-          plumbers, and the answers that actually helped.
+    <Suspense
+      fallback={
+        <>
+          <Skeleton className="mb-8 h-9 w-56" />
+          <LoadingList />
+        </>
+      }
+    >
+      <Home searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+function greeting() {
+  // India Standard Time, so the greeting matches the reader's evening.
+  const hour = Number(
+    new Intl.DateTimeFormat("en-IN", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kolkata" }).format(new Date()),
+  );
+  if (hour < 12) return "Good morning";
+  if (hour < 17) return "Good afternoon";
+  return "Good evening";
+}
+
+async function Home({ searchParams }: { searchParams: PageProps<"/home">["searchParams"] }) {
+  const viewer = await getViewer();
+  if (!viewer) return <SignedOut />;
+  if (!viewer.current) return <NoCommunity />;
+  if (!viewer.profile.onboarded) redirect("/onboarding");
+
+  const welcome = (await searchParams).welcome === "1";
+  const community = viewer.current;
+  const members = await getCommunityMembers(community, viewer);
+  const me = members.find((m) => m.id === viewer.id);
+  const others = members.filter((m) => m.id !== viewer.id);
+  const myInterests = (me?.offerings ?? []).filter((o) => o.kind === "interest").map((o) => o.label);
+  const firstName = viewer.profile.name.split(" ")[0];
+
+  const likeMinded = others
+    .map((person) => ({
+      person,
+      shared: sharedInterests(myInterests, person.offerings.filter((o) => o.kind === "interest").map((o) => o.label)),
+    }))
+    .filter((entry) => entry.shared.length > 0)
+    .sort((a, b) => b.shared.length - a.shared.length)
+    .slice(0, 4);
+
+  // What the community offers, by category (services, skills, things to sell or lend).
+  const byCategory = new Map<CategorySlug, Set<string>>();
+  for (const person of others) {
+    for (const offering of person.offerings) {
+      if (offering.kind === "interest" || !offering.categorySlug) continue;
+      const set = byCategory.get(offering.categorySlug) ?? new Set();
+      set.add(person.id);
+      byCategory.set(offering.categorySlug, set);
+    }
+  }
+  // Top six specific categories; "Other" says nothing useful at a glance.
+  const offered = [...byCategory.entries()]
+    .filter(([slug]) => slug !== "other")
+    .map(([slug, people]) => ({ slug, count: people.size }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 6);
+
+  return (
+    <div className="flex flex-col gap-10">
+      {welcome && (
+        <section className="animate-fade-up flex gap-4 rounded-3xl bg-primary-600 p-5 text-white shadow-lift sm:p-6">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-white/15">
+            <PartyPopper aria-hidden className="size-6" />
+          </span>
+          <div>
+            <h2 className="text-lg font-bold">You&apos;re in, {firstName}!</h2>
+            <p className="mt-1 text-[15px] text-white/85">
+              Your profile is live in {community.name}. Here&apos;s who you might like to meet.
+            </p>
+          </div>
+        </section>
+      )}
+
+      <header>
+        <p className="text-sm font-semibold text-primary-700">{community.name}</p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight md:text-3xl">
+          {greeting()}, {firstName}
+        </h1>
+        <p className="mt-1.5 text-[15px] text-ink-muted">
+          {others.length} {others.length === 1 ? "neighbour is" : "neighbours are"} on GRPLY
+          {community.isSample && " (sample)"}.
         </p>
-        <ComingNext>Requests and answers arrive in Phase 2</ComingNext>
-      </EmptyState>
-    </>
+      </header>
+
+      <section aria-labelledby="like-minded">
+        <div className="mb-4 flex items-end justify-between gap-4">
+          <div>
+            <h2 id="like-minded" className="text-lg font-bold">
+              Neighbours who share your interests
+            </h2>
+            <p className="text-sm text-ink-muted">Based on the interests you both added.</p>
+          </div>
+        </div>
+        {likeMinded.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            {likeMinded.map(({ person, shared }) => (
+              <PersonCard
+                key={person.id}
+                href={`/p/${person.id}`}
+                name={person.name}
+                avatarUrl={person.avatarUrl}
+                headline={person.headline ?? undefined}
+                isSample={person.isSample}
+                offerings={person.offerings
+                  .filter((o) => o.kind !== "interest")
+                  .slice(0, 2)
+                  .map((o) => ({ kind: o.kind, label: o.label }))}
+                context={sharedContext({
+                  sharedCommunities: [],
+                  viewerInterests: myInterests,
+                  memberInterests: shared,
+                })}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-4 rounded-2xl border border-dashed border-line-strong p-5">
+            <Heart aria-hidden className="size-6 shrink-0 text-rose-500" />
+            <p className="flex-1 text-[15px] text-ink-muted">
+              {myInterests.length === 0
+                ? "Add a few interests and we'll show neighbours who share them."
+                : "Nobody here shares your interests yet. As more neighbours join, they'll show up here."}
+            </p>
+            {myInterests.length === 0 && (
+              <ButtonLink href="/me/edit" variant="soft" size="sm">
+                Add interests
+              </ButtonLink>
+            )}
+          </div>
+        )}
+      </section>
+
+      {offered.length > 0 && (
+        <section aria-labelledby="offered">
+          <h2 id="offered" className="text-lg font-bold">
+            What neighbours here can help with
+          </h2>
+          <p className="mb-4 text-sm text-ink-muted">Skills, services and things neighbours offer.</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {offered.map(({ slug, count }) => {
+              const { label, icon: Icon } = categories[slug];
+              return (
+                <Link
+                  key={slug}
+                  href={`/community?offer=${slug}`}
+                  className="group flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-soft"
+                >
+                  <span className="grid size-10 place-items-center rounded-xl bg-primary-50 text-primary-600">
+                    <Icon aria-hidden className="size-5" />
+                  </span>
+                  <span>
+                    <span className="block text-[15px] font-semibold leading-snug text-ink">{label}</span>
+                    <span className="text-sm text-ink-muted">
+                      {count} {count === 1 ? "neighbour" : "neighbours"}
+                    </span>
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+          <Link
+            href="/community"
+            className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 hover:underline"
+          >
+            See everyone in {community.name}
+            <ArrowRight aria-hidden className="size-4" />
+          </Link>
+        </section>
+      )}
+
+      <section className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
+        <div className="flex gap-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-marigold-100 text-marigold-700">
+            <MessageCirclePlus aria-hidden className="size-6" />
+          </span>
+          <div>
+            <h2 className="text-lg font-bold">Asking the community</h2>
+            <p className="mt-1 text-[15px] text-ink-muted">
+              Soon you&apos;ll be able to post what you need, see answers neighbours already gave, and share
+              requests to your WhatsApp group.
+            </p>
+            <ComingNext>Arrives in Phase 2</ComingNext>
+          </div>
+        </div>
+      </section>
+    </div>
   );
 }

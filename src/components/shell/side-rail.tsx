@@ -6,23 +6,37 @@ import { Logo } from "@/components/brand/logo";
 import { cn } from "@/lib/utils";
 import { isActive, navItems } from "./nav-items";
 
+type RailProps = {
+  className?: string;
+  /** Current community name/switcher, rendered on the server. Full rail only. */
+  communitySlot?: React.ReactNode;
+};
+
+/** Tablet/desktop navigation. Reads the URL, so the shell wraps it in <Suspense>. */
+export function SideRail(props: RailProps) {
+  return <SideRailView current={usePathname()} {...props} />;
+}
+
 /**
- * Tablet/desktop navigation. Compact (icons + small labels) from md,
- * full width with labels from lg. `previewActive` renders it statically.
+ * The rail itself, given the current path: compact (icons + small labels)
+ * from md, full width with labels from lg. With `preview`, static for the style tile.
  */
-export function SideRail({ previewActive, className }: { previewActive?: string; className?: string }) {
-  const pathname = usePathname();
-  const current = previewActive ?? pathname;
+export function SideRailView({
+  current,
+  preview = false,
+  className,
+  communitySlot,
+}: RailProps & { current: string; preview?: boolean }) {
   const ask = navItems.find((item) => item.primary)!;
   const AskIcon = ask.icon;
   const askActive = isActive(current, ask.href);
 
   return (
     <nav
-      aria-label={previewActive ? "Navigation preview" : "Main"}
+      aria-label={preview ? "Navigation preview" : "Main"}
       className={cn(
         "flex w-[88px] flex-col border-r border-line bg-paper px-3 py-6 lg:w-64 lg:px-4",
-        previewActive ? "relative h-[460px]" : "fixed inset-y-0 left-0 z-40",
+        preview ? "relative h-[460px]" : "fixed inset-y-0 left-0 z-40",
         className,
       )}
     >
@@ -30,6 +44,8 @@ export function SideRail({ previewActive, className }: { previewActive?: string;
         <Logo className="lg:hidden" compact />
         <Logo className="hidden lg:inline-flex" />
       </Link>
+
+      {communitySlot && <div className="-mt-5 mb-5 hidden px-2 lg:block">{communitySlot}</div>}
 
       <Link
         href={ask.href}

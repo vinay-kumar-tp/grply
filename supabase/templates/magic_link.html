@@ -1,0 +1,18 @@
+<!-- GRPLY magic link. Uses token_hash so the link works in any browser
+     (e.g. Gmail's in-app browser). Paste the same body into the hosted
+     project: Authentication → Email Templates → Magic Link. -->
+<div style="font-family: Arial, sans-serif; max-width: 420px; margin: 0 auto; color: #1b1a17;">
+  <h2 style="font-size: 20px; margin: 0 0 12px;">Sign in to GRPLY</h2>
+  <p style="font-size: 15px; line-height: 1.5; color: #5c574f; margin: 0 0 20px;">
+    Tap the button to sign in. The link works once and expires in an hour.
+  </p>
+  <p style="margin: 0 0 24px;">
+    <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email"
+       style="display: inline-block; background: #13666b; color: #ffffff; text-decoration: none; font-weight: bold; padding: 12px 22px; border-radius: 999px;">
+      Sign in to GRPLY
+    </a>
+  </p>
+  <p style="font-size: 13px; color: #736c61; margin: 0;">
+    Didn't ask for this? You can ignore this email.
+  </p>
+</div>

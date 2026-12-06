@@ -12,8 +12,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { SearchBar } from "@/components/ui/search-bar";
 import { PersonCardSkeleton, RequestCardSkeleton } from "@/components/ui/skeleton";
-import { BottomNav } from "@/components/shell/bottom-nav";
-import { SideRail } from "@/components/shell/side-rail";
+import { BottomNavView } from "@/components/shell/bottom-nav";
+import { SideRailView } from "@/components/shell/side-rail";
 import { ChipPickerDemo } from "./chip-picker-demo";
 
 export const metadata: Metadata = {
@@ -254,13 +254,13 @@ export default function DesignPage() {
           <div>
             <Label>Mobile · bottom bar</Label>
             <div className="overflow-hidden rounded-3xl border border-line bg-paper pt-10">
-              <BottomNav previewActive="/home" />
+              <BottomNavView current="/home" preview />
             </div>
           </div>
           <div>
             <Label>Desktop · side rail</Label>
             <div className="flex overflow-hidden rounded-3xl border border-line bg-paper">
-              <SideRail previewActive="/find" className="flex" />
+              <SideRailView current="/find" preview className="flex" />
               <div className="flex-1 p-6">
                 <div className="h-6 w-32 rounded-md bg-sunken" />
                 <div className="mt-3 h-4 w-56 rounded-md bg-sunken" />

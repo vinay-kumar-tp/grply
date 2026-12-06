@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Skeleton } from "@/components/ui/skeleton";
 import { safeNextPath } from "@/lib/auth/safe-redirect";
+import { DEMO_INVITE_CODE } from "@/lib/demo";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { SignInForm } from "./sign-in-form";
 
@@ -33,7 +34,13 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
           </Suspense>
         </div>
 
-        <p className="mt-6 text-center text-xs leading-relaxed text-ink-subtle">
+        <p className="mt-6 text-center text-sm text-ink-muted">
+          Just looking?{" "}
+          <Link href={`/j/${DEMO_INVITE_CODE}`} className="font-semibold text-primary-700 hover:underline">
+            Try the demo as a guest
+          </Link>
+        </p>
+        <p className="mt-3 text-center text-xs leading-relaxed text-ink-subtle">
           Only members of your communities can see your profile. We never show your phone number unless
           you accept a connection.
         </p>

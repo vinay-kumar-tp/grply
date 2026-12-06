@@ -5,17 +5,31 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { isActive, navItems } from "./nav-items";
 
-/** Mobile tab bar. `previewActive` renders it statically for the style tile. */
-export function BottomNav({ previewActive, className }: { previewActive?: string; className?: string }) {
-  const pathname = usePathname();
-  const current = previewActive ?? pathname;
+/** Mobile tab bar. Reads the URL, so the shell wraps it in <Suspense>. */
+export function BottomNav({ className }: { className?: string }) {
+  return <BottomNavView current={usePathname()} className={className} />;
+}
+
+/**
+ * The tab bar itself, given the current path. Used as the Suspense fallback
+ * (no tab highlighted) and, with `preview`, statically on the style tile.
+ */
+export function BottomNavView({
+  current,
+  preview = false,
+  className,
+}: {
+  current: string;
+  preview?: boolean;
+  className?: string;
+}) {
 
   return (
     <nav
-      aria-label={previewActive ? "Navigation preview" : "Main"}
+      aria-label={preview ? "Navigation preview" : "Main"}
       className={cn(
         "border-t border-line bg-surface/92 backdrop-blur-md",
-        previewActive ? "relative" : "fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)]",
+        preview ? "relative" : "fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)]",
         className,
       )}
     >

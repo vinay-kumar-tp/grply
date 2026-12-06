@@ -1,4 +1,5 @@
-import { MessageCircle, Search, Share2 } from "lucide-react";
+import { FlaskConical, MessageCircle, Search, Share2 } from "lucide-react";
+import { DEMO_INVITE_CODE } from "@/lib/demo";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
 import { PersonCard } from "@/components/domain/person-card";
@@ -49,15 +50,18 @@ export default function LandingPage() {
               GRPLY keeps your society&apos;s requests, recommendations and the people who can help in one
               place, so nobody has to ask the same question twice on WhatsApp.
             </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <ButtonLink href="/sign-in" size="lg">
-                Sign in to GRPLY
+            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <ButtonLink href={`/j/${DEMO_INVITE_CODE}`} size="lg" icon={<FlaskConical aria-hidden className="size-5" />}>
+                Try the demo
               </ButtonLink>
-              <p className="text-sm text-ink-muted sm:ml-2">
-                Got an invite? Open the link your
-                <br className="hidden sm:block" /> society shared on WhatsApp.
-              </p>
+              <ButtonLink href="/sign-in" variant="secondary" size="lg">
+                Sign in
+              </ButtonLink>
             </div>
+            <p className="mt-4 text-sm text-ink-muted">
+              The demo opens a sample society as a guest, with no sign-up. Got a real invite? Open the link your
+              society shared on WhatsApp.
+            </p>
           </div>
 
           {/* Product preview built from real components, clearly marked as sample. */}
