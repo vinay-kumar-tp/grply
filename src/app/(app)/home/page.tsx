@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
-import { ArrowRight, Heart, MessageCirclePlus, PartyPopper } from "lucide-react";
+import { ArrowRight, Heart, PartyPopper } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { categories, type CategorySlug } from "@/components/domain/category-icon";
 import { PersonCard } from "@/components/domain/person-card";
+import { RequestCard } from "@/components/domain/request-card";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
 import { ButtonLink } from "@/components/ui/button";
-import { ComingNext } from "@/components/ui/page-header";
 import { LoadingList, Skeleton } from "@/components/ui/skeleton";
 import { getCommunityMembers } from "@/lib/data/people";
+import { getFeed } from "@/lib/data/requests";
 import { getViewer } from "@/lib/data/viewer";
+import { timeAgo } from "@/lib/format";
 import { sharedContext, sharedInterests } from "@/lib/people/context";
 
 export const metadata: Metadata = { title: "Home" };
@@ -48,7 +50,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
 
   const welcome = (await searchParams).welcome === "1";
   const community = viewer.current;
-  const members = await getCommunityMembers(community, viewer);
+  const [members, latest] = await Promise.all([getCommunityMembers(community, viewer), getFeed(community, { limit: 3 })]);
   const me = members.find((m) => m.id === viewer.id);
   const others = members.filter((m) => m.id !== viewer.id);
   const myInterests = (me?.offerings ?? []).filter((o) => o.kind === "interest").map((o) => o.label);
@@ -167,7 +169,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
               return (
                 <Link
                   key={slug}
-                  href={`/community?offer=${slug}`}
+                  href={`/community/members?offer=${slug}`}
                   className="group flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-soft"
                 >
                   <span className="grid size-10 place-items-center rounded-xl bg-primary-50 text-primary-600">
@@ -184,7 +186,7 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
             })}
           </div>
           <Link
-            href="/community"
+            href="/community/members"
             className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 hover:underline"
           >
             See everyone in {community.name}
@@ -193,20 +195,46 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
         </section>
       )}
 
-      <section className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
-        <div className="flex gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-2xl bg-marigold-100 text-marigold-700">
-            <MessageCirclePlus aria-hidden className="size-6" />
-          </span>
+      <section aria-labelledby="latest">
+        <div className="mb-4 flex items-end justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold">Asking the community</h2>
-            <p className="mt-1 text-[15px] text-ink-muted">
-              Soon you&apos;ll be able to post what you need, see answers neighbours already gave, and share
-              requests to your WhatsApp group.
-            </p>
-            <ComingNext>Arrives in Phase 2</ComingNext>
+            <h2 id="latest" className="text-lg font-bold">
+              Latest in {community.name}
+            </h2>
+            <p className="text-sm text-ink-muted">What neighbours are asking, and what helped.</p>
           </div>
         </div>
+        {latest.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            {latest.map((item) => (
+              <RequestCard
+                key={item.id}
+                href={`/r/${item.id}`}
+                title={item.title}
+                excerpt={item.body ?? undefined}
+                category={item.categorySlug}
+                status={item.status}
+                author={{ name: item.author?.name ?? "Former member", avatarUrl: item.author?.avatarUrl }}
+                postedAgo={timeAgo(item.createdAt)}
+                replyCount={item.replyCount}
+                helpfulCount={item.helpfulCount}
+                solvedBy={item.solvedBy}
+                isSample={community.isSample && item.author?.id !== viewer.id}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="rounded-2xl border border-dashed border-line-strong p-5 text-[15px] text-ink-muted">
+            Nobody has asked anything here yet.
+          </p>
+        )}
+        <Link
+          href="/community"
+          className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700 hover:underline"
+        >
+          See all requests
+          <ArrowRight aria-hidden className="size-4" />
+        </Link>
       </section>
     </div>
   );

@@ -1,4 +1,4 @@
-import { MessageCircle } from "lucide-react";
+import { CheckCircle2, MessageCircle, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
 import { SampleBadge, StatusBadge } from "@/components/ui/badge";
@@ -13,6 +13,10 @@ export type RequestCardProps = {
   author: { name: string; avatarUrl?: string | null };
   postedAgo: string;
   replyCount: number;
+  /** Total helpful votes across the replies. */
+  helpfulCount?: number;
+  /** Who wrote the reply the asker marked as the solution. */
+  solvedBy?: string | null;
   isSample?: boolean;
   href?: string;
 };
@@ -25,6 +29,8 @@ export function RequestCard({
   author,
   postedAgo,
   replyCount,
+  helpfulCount = 0,
+  solvedBy,
   isSample = false,
   href,
 }: RequestCardProps) {
@@ -41,6 +47,13 @@ export function RequestCard({
       <h3 className="mt-2.5 text-[17px] font-bold leading-snug text-ink">{title}</h3>
       {excerpt && <p className="mt-1 line-clamp-2 text-[15px] leading-relaxed text-ink-muted">{excerpt}</p>}
 
+      {status === "solved" && solvedBy && (
+        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-marigold-50 px-2.5 py-1 text-xs font-semibold text-marigold-800">
+          <CheckCircle2 aria-hidden className="size-3.5" />
+          Solved with {solvedBy.split(" ")[0]}&apos;s help
+        </p>
+      )}
+
       <div className="mt-4 flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
           <Avatar name={author.name} src={author.avatarUrl} size="sm" />
@@ -50,11 +63,20 @@ export function RequestCard({
             {postedAgo}
           </p>
         </div>
-        <p className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-ink-muted">
-          <MessageCircle aria-hidden className="size-4" />
-          {replyCount}
-          <span className="sr-only">{replyCount === 1 ? "reply" : "replies"}</span>
-        </p>
+        <div className="flex shrink-0 items-center gap-3 text-sm font-semibold text-ink-muted">
+          {helpfulCount > 0 && (
+            <span className="inline-flex items-center gap-1">
+              <ThumbsUp aria-hidden className="size-4" />
+              {helpfulCount}
+              <span className="sr-only">helpful votes</span>
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1">
+            <MessageCircle aria-hidden className="size-4" />
+            {replyCount}
+            <span className="sr-only">{replyCount === 1 ? "reply" : "replies"}</span>
+          </span>
+        </div>
       </div>
     </>
   );

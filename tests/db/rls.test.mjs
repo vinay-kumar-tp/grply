@@ -278,8 +278,8 @@ test('requests and replies stay inside their community', async () => {
           values ($1, $2, 'Maths tutor for Class 10 near Jayanagar', 'tutors') returning id`, [C.banyan, U.alice]),
   )
   await as(U.bob, () =>
-    db.query(`insert into public.replies (request_id, author_id, kind, body, ext_name, ext_trade, ext_phone)
-              values ($1, $2, 'recommend', 'Ramesh sir is excellent', 'Ramesh', 'Maths tutor', '+91 90000 11111')`,
+    db.query(`insert into public.replies (request_id, author_id, kind, body, ext_name, ext_trade, ext_area)
+              values ($1, $2, 'recommend', 'Ramesh sir is excellent', 'Ramesh', 'Maths tutor', 'Jayanagar 5th Block')`,
       [request.id, U.bob]),
   )
 
@@ -287,7 +287,7 @@ test('requests and replies stay inside their community', async () => {
   assert.equal(bobSees.length, 1)
 
   const carolRequests = await as(U.carol, () => rows(`select id from public.requests`))
-  const carolReplies = await as(U.carol, () => rows(`select ext_phone from public.replies`))
+  const carolReplies = await as(U.carol, () => rows(`select ext_name from public.replies`))
   assert.equal(carolRequests.length, 0, 'connected outsider still cannot see community requests')
   assert.equal(carolReplies.length, 0, 'outside contact details never leave the community')
 
@@ -381,7 +381,7 @@ test('policy helpers are not exposed as public API functions', async () => {
   )
   assert.deepEqual(
     exposed.map((r) => r.proname),
-    ['join_community', 'preview_community', 'search_external_people'],
+    ['join_community', 'preview_community', 'preview_request', 'search_external_people'],
     'only the intended RPCs live in the API-exposed schema',
   )
   await denied(

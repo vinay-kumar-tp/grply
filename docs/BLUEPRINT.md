@@ -33,6 +33,12 @@ GRPLY is one connected network of **people, needs, communities and connections**
 
 `Home · Find · [+ Ask] · Community · Me`. On phones this is a bottom bar with Ask raised in the centre. Tablets get a compact left rail, desktops a full rail. Find is the only search.
 
+**Approved for Phase 2 (7 Dec 2026):**
+- **Community** opens on **Requests** (the knowledge feed), with **Members** and **About** (invite, QR, privacy) as tabs.
+- **Home** stays personal: neighbours who need what you offer, interest matches, and the latest three requests.
+- **Find** searches questions and answers (solved ones included). People, skills, services and products join it in Phase 3.
+- **Ask** is the primary action and suggests similar earlier requests before posting, using database search (not AI).
+
 ## Feature scope
 
 ### Pillar A: requests and community knowledge [MVP]
@@ -68,7 +74,10 @@ City-level demand insights for providers, paid local listings, qualified leads, 
 1. Community content (requests, replies, member list, profiles) is visible to members only.
 2. Contact details live in `profile_contacts` and are visible only to the owner and to accepted connections.
 3. Cross-community: the community has `discovery_policy = 'opted_in'` **and** the member has `discoverable_externally = true` **and** the offering has `visibility = 'external'`. Outsiders only get a limited card, through `search_external_people()`.
-4. Outside contact details in replies never leave the community.
+4. **No personal contact details in posts** (approved 7 Dec 2026). Outside recommendations show only name, trade and general area, and the database rejects phone numbers and emails in requests and replies. Contact happens through a connection (Phase 3) or by asking the recommender.
+4b. **Demo activity is never counted as traction.** The database flags every event as demo or real (guests and sample communities count as demo), and marks simulated demo replies and votes. Pilot metrics use real-member events only.
+4c. A request can be deleted only while it has no replies. After that, the asker can mark it solved or reopen it, so neighbours' answers are kept.
+4d. A shared request link shows non-members only the community name and the topic: never the title, the text or the replies.
 5. Demand Pulse shows counts only, from 3 requests up.
 6. Sample communities never mix with real ones, in search or in connections.
 7. Leaving a community hides you there. Deleting your account removes your profile and offerings, and anonymises your posts.

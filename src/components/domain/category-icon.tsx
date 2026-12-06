@@ -7,6 +7,7 @@ import {
   Laptop,
   Package,
   Palette,
+  PartyPopper,
   PawPrint,
   Search,
   Sparkles,
@@ -29,6 +30,7 @@ export const categories = {
   "kids-family": { label: "Kids & family", icon: Baby },
   pets: { label: "Pets", icon: PawPrint },
   "lost-found": { label: "Lost & found", icon: Search },
+  events: { label: "Events & activities", icon: PartyPopper },
   other: { label: "Other", icon: CircleHelp },
 } satisfies Record<string, { label: string; icon: LucideIcon }>;
 

@@ -93,6 +93,16 @@ export async function getCommunityMembers(community: ViewerCommunity, viewer: Vi
   }));
 }
 
+/** How many members the viewer can see in a community (other guests are never counted). */
+export async function countMembers(communityId: string) {
+  const supabase = await createClient();
+  const { count } = await supabase
+    .from("memberships")
+    .select("user_id", { count: "exact", head: true })
+    .eq("community_id", communityId);
+  return count ?? 0;
+}
+
 /** One person's profile, if the viewer is allowed to see it, plus the communities they share. */
 export async function getPerson(id: string, viewer: Viewer) {
   const supabase = await createClient();

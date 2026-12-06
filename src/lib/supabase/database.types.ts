@@ -91,14 +91,14 @@ isOneToOne: false
                   ]
                 },"events": {
                   Row: {
-                    "community_id": string | null,"created_at": string,"entity_id": string | null,"id": number,"name": string,"props": NonNullable<Json>,"user_id": string | null
+                    "community_id": string | null,"created_at": string,"entity_id": string | null,"id": number,"is_demo": boolean,"name": string,"props": NonNullable<Json>,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "community_id"?: string | null,"created_at"?: string,"entity_id"?: string | null,"id"?: never,"name": string,"props"?: NonNullable<Json>,"user_id"?: string | null
+                    "community_id"?: string | null,"created_at"?: string,"entity_id"?: string | null,"id"?: never,"is_demo"?: boolean,"name": string,"props"?: NonNullable<Json>,"user_id"?: string | null
                   }
                   Update: {
-                    "community_id"?: string | null,"created_at"?: string,"entity_id"?: string | null,"id"?: never,"name"?: string,"props"?: NonNullable<Json>,"user_id"?: string | null
+                    "community_id"?: string | null,"created_at"?: string,"entity_id"?: string | null,"id"?: never,"is_demo"?: boolean,"name"?: string,"props"?: NonNullable<Json>,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -117,14 +117,14 @@ isOneToOne: false
                   ]
                 },"helpful_votes": {
                   Row: {
-                    "created_at": string,"reply_id": string,"user_id": string
+                    "created_at": string,"is_simulated": boolean,"reply_id": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"reply_id": string,"user_id": string
+                    "created_at"?: string,"is_simulated"?: boolean,"reply_id": string,"user_id": string
                   }
                   Update: {
-                    "created_at"?: string,"reply_id"?: string,"user_id"?: string
+                    "created_at"?: string,"is_simulated"?: boolean,"reply_id"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -229,14 +229,14 @@ isOneToOne: true
                   ]
                 },"replies": {
                   Row: {
-                    "author_id": string | null,"body": string,"created_at": string,"ext_name": string | null,"ext_phone": string | null,"ext_trade": string | null,"id": string,"is_hidden": boolean,"kind": Database["public"]['Enums']["reply_kind"],"recommended_user_id": string | null,"request_id": string,"search_vector": unknown
+                    "author_id": string | null,"body": string,"created_at": string,"edited_at": string | null,"ext_area": string | null,"ext_name": string | null,"ext_trade": string | null,"id": string,"is_hidden": boolean,"is_simulated": boolean,"kind": Database["public"]['Enums']["reply_kind"],"recommended_user_id": string | null,"request_id": string,"search_vector": unknown
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string | null,"body": string,"created_at"?: string,"ext_name"?: string | null,"ext_phone"?: string | null,"ext_trade"?: string | null,"id"?: string,"is_hidden"?: boolean,"kind"?: Database["public"]['Enums']["reply_kind"],"recommended_user_id"?: string | null,"request_id": string,"search_vector"?: never
+                    "author_id"?: string | null,"body": string,"created_at"?: string,"edited_at"?: string | null,"ext_area"?: string | null,"ext_name"?: string | null,"ext_trade"?: string | null,"id"?: string,"is_hidden"?: boolean,"is_simulated"?: boolean,"kind"?: Database["public"]['Enums']["reply_kind"],"recommended_user_id"?: string | null,"request_id": string,"search_vector"?: never
                   }
                   Update: {
-                    "author_id"?: string | null,"body"?: string,"created_at"?: string,"ext_name"?: string | null,"ext_phone"?: string | null,"ext_trade"?: string | null,"id"?: string,"is_hidden"?: boolean,"kind"?: Database["public"]['Enums']["reply_kind"],"recommended_user_id"?: string | null,"request_id"?: string,"search_vector"?: never
+                    "author_id"?: string | null,"body"?: string,"created_at"?: string,"edited_at"?: string | null,"ext_area"?: string | null,"ext_name"?: string | null,"ext_trade"?: string | null,"id"?: string,"is_hidden"?: boolean,"is_simulated"?: boolean,"kind"?: Database["public"]['Enums']["reply_kind"],"recommended_user_id"?: string | null,"request_id"?: string,"search_vector"?: never
                   }
                   Relationships: [
                     {
@@ -261,14 +261,14 @@ isOneToOne: false
                   ]
                 },"requests": {
                   Row: {
-                    "author_id": string | null,"body": string | null,"category_slug": string,"community_id": string,"created_at": string,"id": string,"is_hidden": boolean,"search_vector": unknown,"solved_reply_id": string | null,"status": Database["public"]['Enums']["request_status"],"title": string,"updated_at": string
+                    "author_id": string | null,"body": string | null,"category_slug": string,"community_id": string,"created_at": string,"edited_at": string | null,"id": string,"is_hidden": boolean,"search_vector": unknown,"solved_reply_id": string | null,"status": Database["public"]['Enums']["request_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "author_id"?: string | null,"body"?: string | null,"category_slug"?: string,"community_id": string,"created_at"?: string,"id"?: string,"is_hidden"?: boolean,"search_vector"?: never,"solved_reply_id"?: string | null,"status"?: Database["public"]['Enums']["request_status"],"title": string,"updated_at"?: string
+                    "author_id"?: string | null,"body"?: string | null,"category_slug"?: string,"community_id": string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"is_hidden"?: boolean,"search_vector"?: never,"solved_reply_id"?: string | null,"status"?: Database["public"]['Enums']["request_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "author_id"?: string | null,"body"?: string | null,"category_slug"?: string,"community_id"?: string,"created_at"?: string,"id"?: string,"is_hidden"?: boolean,"search_vector"?: never,"solved_reply_id"?: string | null,"status"?: Database["public"]['Enums']["request_status"],"title"?: string,"updated_at"?: string
+                    "author_id"?: string | null,"body"?: string | null,"category_slug"?: string,"community_id"?: string,"created_at"?: string,"edited_at"?: string | null,"id"?: string,"is_hidden"?: boolean,"search_vector"?: never,"solved_reply_id"?: string | null,"status"?: Database["public"]['Enums']["request_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -309,6 +309,11 @@ isOneToOne: false
 "preview_community":
 { Args: { "p_code": string }; Returns: {
               "city": string,"description": string,"is_sample": boolean,"kind": string,"locality": string,"member_count": number,"name": string
+            }[]
+                           },
+"preview_request":
+{ Args: { "p_request": string }; Returns: {
+              "category_slug": string,"community_name": string,"is_sample": boolean
             }[]
                            },
 "search_external_people":

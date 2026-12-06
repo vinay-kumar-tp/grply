@@ -181,3 +181,123 @@ insert into public.offerings (user_id, kind, label, category_slug, note, service
   ('5b000000-0000-4000-8000-000000000021', 'product',  'TVS Jupiter scooter (2021), for sale', 'vehicles', 'Single owner, 9,000 km. ₹68,000', 'JP Nagar', 'external'),
   ('5b000000-0000-4000-8000-000000000022', 'service',  'Doorstep two-wheeler servicing', 'vehicles', 'Oil change, brakes, battery', 'South Bengaluru', 'external'),
   ('5b000000-0000-4000-8000-000000000023', 'service',  'Wedding & event photography', 'creative', null, 'Bengaluru', 'external');
+
+-- ---------------------------------------------------------------------------
+-- Phase 2: sample requests, replies and helpful votes in Banyan Grove.
+-- Fictional, written by the sample neighbours above. No phone numbers, no
+-- real business names, no ratings. Dates are relative to when this runs.
+-- Fixed ids make the block safe to run twice.
+-- ---------------------------------------------------------------------------
+
+create function pg_temp.p(n int) returns uuid language sql immutable as
+  $$ select ('5b000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
+create function pg_temp.q(n int) returns uuid language sql immutable as
+  $$ select ('5c000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
+create function pg_temp.a(n int) returns uuid language sql immutable as
+  $$ select ('5d000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid $$;
+
+-- People: 1 Lakshmi, 2 Arjun, 3 Farhan, 4 Priya, 5 Mohan, 6 Ananya,
+-- 7 Shalini, 8 Rahul, 9 Kavitha, 10 Sameer, 11 Meera, 12 Joseph.
+
+insert into public.requests (id, community_id, author_id, category_slug, title, body, created_at)
+select pg_temp.q(n), '5a000000-0000-4000-8000-000000000001', pg_temp.p(author), category, title, body, now() - age
+from (values
+  (1, 3, 'home-repair', 'Electrician for frequent MCB trips in D block?',
+   'The main MCB in our flat trips two or three times a week, usually when the geyser and the washing machine are both on. Can anyone suggest a reliable electrician who can check the wiring properly?',
+   interval '120 days'),
+  (2, 4, 'tutors', 'Maths tutor for Class 10 CBSE boards',
+   'My son needs help with algebra and trigonometry before the board exams. Twice a week in the evening, ideally within the society.',
+   interval '60 days'),
+  (3, 7, 'tutors', 'Spoken English classes for my mother-in-law',
+   'She is 62 and moved here from Mangaluru. She understands English but is shy to speak it. Looking for patient, friendly classes, at home if possible.',
+   interval '20 hours'),
+  (4, 9, 'home-repair', 'Pest control for cockroaches in a 2BHK',
+   'The kitchen has cockroaches again after the rains. Who did you use, and was it safe with a toddler at home?',
+   interval '95 days'),
+  (5, 12, 'home-repair', 'Cockroaches in A block kitchens. Anyone treated recently?',
+   'Seeing cockroaches in our kitchen for the first time. Is this happening in other flats too?',
+   interval '4 days'),
+  (6, 6, 'buy-sell', 'Second-hand fridge, or a good place to buy one?',
+   'Moving into our own flat next month. Looking for a double-door fridge under ₹15,000. Anyone selling, or know a trustworthy used-appliance shop?',
+   interval '6 days'),
+  (7, 12, 'buy-sell', 'Can anyone lend a pressure washer this Sunday?',
+   'Want to clean the balcony and the car before Diwali guests arrive. Will return it the same evening.',
+   interval '2 days'),
+  (8, 3, 'events', 'Sunday morning cricket on the clubhouse ground?',
+   'A few of us played last month and it was great fun. Thinking 7 to 9 am this Sunday, tennis ball, all ages welcome. Who is in?',
+   interval '3 days'),
+  (9, 4, 'health', 'Paediatrician open on Sunday mornings near Jayanagar?',
+   'My daughter has a mild fever and our regular doctor is closed on Sundays. Anyone know a child specialist who sees patients on Sunday mornings?',
+   interval '30 days'),
+  (10, 10, 'food', 'Less-spicy tiffin for my elderly parents',
+   'My parents are staying with us for two months. They need light, low-oil, less spicy lunches on weekdays. Anyone running a home tiffin?',
+   interval '20 days'),
+  (11, 9, 'kids-family', 'Summer activities for an 8-year-old?',
+   'School holidays start next week. Looking for something within the society or walking distance, a few mornings a week.',
+   interval '5 days'),
+  (12, 2, 'pets', 'Dog walker while we travel next week',
+   'We are away for five days and need someone to walk our indie, Bruno, twice a day. He is friendly but pulls on the leash.',
+   interval '12 days'),
+  (13, 11, 'other', 'Tailor for blouse alterations',
+   'Need two silk blouses altered before a wedding on the 28th. Anyone know a careful tailor nearby?',
+   interval '8 days'),
+  (14, 1, 'home-repair', 'AC servicing before summer',
+   'Two split ACs, 1.5 ton, last serviced a year ago. Who services ACs properly? Last time the outdoor unit was not cleaned at all.',
+   interval '2 days'),
+  (15, 8, 'other', 'How do I book the clubhouse for a birthday party?',
+   'Planning my son''s 6th birthday on a Saturday evening. Who do I ask, and is there a fee?',
+   interval '40 days')
+) as t(n, author, category, title, body, age)
+on conflict (id) do nothing;
+
+insert into public.replies (id, request_id, author_id, kind, body, ext_name, ext_trade, ext_area, created_at)
+select pg_temp.a(n), pg_temp.q(req), pg_temp.p(author), kind::public.reply_kind, body, ext_name, ext_trade, ext_area, now() - age
+from (values
+  (1, 1, 5, 'answer', 'Before calling anyone, check the load. A 2 kW geyser plus a washing machine on one 16 A circuit will trip it. Moving the washing machine to another circuit fixed this in our flat.', null, null, null, interval '119 days'),
+  (2, 1, 8, 'recommend', 'Suresh rewired our flat last year. He checked every circuit, explained what was overloaded and charged fairly. The security desk can put you in touch.', 'Suresh', 'Electrician', 'Siddapura', interval '118 days'),
+  (3, 1, 4, 'answer', 'Seconding Suresh. He also fixed the earthing in our B block flat.', null, null, null, interval '117 days'),
+  (4, 2, 1, 'offer', 'I taught Class 10 maths for many years. I can take him on Tuesday and Thursday evenings at C block. Come over first and we will see where he is.', null, null, null, interval '59 days'),
+  (5, 2, 6, 'answer', 'Lakshmi aunty taught me for my boards. She makes trigonometry finally make sense.', null, null, null, interval '58 days'),
+  (6, 4, 12, 'answer', 'Gel treatment works better than spraying if you have small children or pets. No smell, and you do not need to leave the flat.', null, null, null, interval '94 days'),
+  (7, 4, 10, 'recommend', 'Prakash''s team did our flat with gel bait. The cockroaches were gone in a week and they came back for a free follow-up visit.', 'Prakash', 'Pest control service', 'Jayanagar 9th Block', interval '93 days'),
+  (8, 5, 9, 'answer', 'We had the same in B block a few months ago. Search "pest control" on GRPLY. There is a thread with what worked for us, including a safe option for kids.', null, null, null, interval '3 days'),
+  (9, 6, 8, 'answer', 'Try the used-appliance shops on 11th Main, but run the fridge in the shop for at least 15 minutes before paying.', null, null, null, interval '5 days'),
+  (10, 6, 11, 'answer', 'Our 2019 fridge goes when we upgrade in two weeks. It is single-door though. Let me know if that works.', null, null, null, interval '5 days'),
+  (11, 6, 10, 'answer', 'Ask for the compressor warranty in writing. Most used shops give three months if you ask.', null, null, null, interval '4 days'),
+  (12, 7, 8, 'answer', 'I only have a drill and a ladder, sorry! Happy to lend those any time.', null, null, null, interval '1 day'),
+  (13, 8, 8, 'answer', 'Count me in. I can bring stumps.', null, null, null, interval '3 days'),
+  (14, 8, 12, 'answer', 'In! My son (14) would love to join.', null, null, null, interval '2 days'),
+  (15, 8, 2, 'answer', 'I will come by and take photos for the society group.', null, null, null, interval '2 days'),
+  (16, 8, 6, 'answer', 'Can girls play too? A few of us from B block would join.', null, null, null, interval '2 days'),
+  (17, 8, 3, 'answer', 'Of course, everyone is welcome. See you at 7!', null, null, null, interval '1 day'),
+  (18, 9, 7, 'answer', 'Most children''s hospitals in Jayanagar keep an OPD doctor on Sunday mornings, around 9 to 1. Call before you go. For a mild fever, keep her hydrated and note her temperature every four hours so the doctor has a record.', null, null, null, interval '30 days'),
+  (19, 10, 11, 'offer', 'I can make a separate less-spicy, low-oil box for them, with ragi mudde on Wednesdays if they like it. ₹90 a box, delivered to your door by 12:30.', null, null, null, interval '19 days'),
+  (20, 11, 6, 'offer', 'I run a Scratch coding club for 8 to 12 year olds on Saturday mornings in the clubhouse library. Free, just bring a laptop if you have one.', null, null, null, interval '4 days'),
+  (21, 11, 4, 'offer', 'My baking sessions for kids start on the 20th. Groups of six, eggless recipes, and they take home what they bake.', null, null, null, interval '4 days'),
+  (22, 12, 12, 'offer', 'I walk my beagles at 6:30 am and 6 pm anyway. Bruno can join us. Drop his leash and food at C block.', null, null, null, interval '11 days'),
+  (23, 13, 9, 'recommend', 'Nagaraj has done my blouses for years. Careful with silk, and on time if you tell him the date clearly.', 'Nagaraj', 'Tailor', 'Near the 9th Main bus stop', interval '7 days'),
+  (24, 14, 5, 'answer', 'Insist they wash the outdoor unit''s coils, not just the indoor filters. That is where most of the cooling is lost.', null, null, null, interval '1 day'),
+  (25, 14, 8, 'answer', 'Ask them to check the gas pressure before topping up. Some technicians top up even when there is no leak.', null, null, null, interval '1 day'),
+  (26, 15, 1, 'answer', 'Write to the committee at least a week ahead with the date and time. An evening slot is ₹2,000 plus a ₹1,000 refundable deposit. Return the keys to the security desk by 10 pm.', null, null, null, interval '39 days')
+) as t(n, req, author, kind, body, ext_name, ext_trade, ext_area, age)
+on conflict (id) do nothing;
+
+-- Solved requests and the reply that helped.
+update public.requests r set status = 'solved', solved_reply_id = pg_temp.a(s.reply)
+from (values (1, 2), (2, 4), (4, 7), (9, 18), (10, 19), (12, 22), (15, 26)) as s(req, reply)
+where r.id = pg_temp.q(s.req) and r.solved_reply_id is null;
+
+-- Helpful votes between sample neighbours (never on their own reply).
+insert into public.helpful_votes (reply_id, user_id)
+select pg_temp.a(reply), pg_temp.p(voter)
+from (values
+  (2, 3), (2, 5), (2, 4), (2, 9), (1, 3), (1, 8),
+  (4, 4), (4, 7), (4, 3), (5, 4),
+  (7, 9), (7, 12), (7, 11), (6, 9), (6, 4),
+  (8, 12), (11, 6), (11, 8), (9, 6),
+  (15, 3), (16, 3), (16, 9),
+  (18, 4), (18, 9), (19, 10), (19, 1),
+  (20, 9), (21, 9), (21, 7), (22, 2), (23, 11),
+  (24, 1), (24, 3), (26, 8), (26, 4), (26, 12)
+) as t(reply, voter)
+on conflict do nothing;
