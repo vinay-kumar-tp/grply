@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight, Heart, PartyPopper } from "lucide-react";
+import { ArrowRight, HandHeart, Heart, PartyPopper } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -11,6 +11,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { LoadingList, Skeleton } from "@/components/ui/skeleton";
 import { getCommunityMembers } from "@/lib/data/people";
 import { getFeed } from "@/lib/data/requests";
+import { matchNeeds } from "@/lib/requests/matching";
 import { getViewer } from "@/lib/data/viewer";
 import { timeAgo } from "@/lib/format";
 import { sharedContext, sharedInterests } from "@/lib/people/context";
@@ -50,8 +51,19 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
 
   const welcome = (await searchParams).welcome === "1";
   const community = viewer.current;
-  const [members, latest] = await Promise.all([getCommunityMembers(community, viewer), getFeed(community, { limit: 3 })]);
+  const [members, latest, open] = await Promise.all([
+    getCommunityMembers(community, viewer),
+    getFeed(community, { limit: 3 }),
+    getFeed(community, { status: "open", limit: 50 }),
+  ]);
   const me = members.find((m) => m.id === viewer.id);
+  const myHelp = (me?.offerings ?? []).filter((o) => o.kind !== "interest");
+  // Open requests that fit something you offer (by words, then by topic).
+  const needs = matchNeeds(
+    viewer.id,
+    myHelp.map((o) => ({ label: o.label, kind: o.kind, categorySlug: o.categorySlug })),
+    open.map((item) => ({ ...item, authorId: item.author?.id ?? null })),
+  );
   const others = members.filter((m) => m.id !== viewer.id);
   const myInterests = (me?.offerings ?? []).filter((o) => o.kind === "interest").map((o) => o.label);
   const firstName = viewer.profile.name.split(" ")[0];
@@ -108,6 +120,54 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
           {community.isSample && " (sample)"}.
         </p>
       </header>
+
+      <section aria-labelledby="needs">
+        <div className="mb-4">
+          <h2 id="needs" className="text-lg font-bold">
+            Neighbours who need what you offer
+          </h2>
+          <p className="text-sm text-ink-muted">Open requests that fit something on your profile.</p>
+        </div>
+        {needs.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            {needs.map(({ request: item, offering, reason }) => (
+              <div key={item.id} className="flex flex-col gap-1.5">
+                <p className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary-800">
+                  <HandHeart aria-hidden className="size-4 text-primary-600" />
+                  {reason === "words" ? `Matches what you offer: ${offering}` : `In a topic you help with (${offering})`}
+                </p>
+                <RequestCard
+                  href={`/r/${item.id}`}
+                  title={item.title}
+                  excerpt={item.body ?? undefined}
+                  category={item.categorySlug}
+                  status={item.status}
+                  author={{ name: item.author?.name ?? "Former member", avatarUrl: item.author?.avatarUrl }}
+                  postedAgo={timeAgo(item.createdAt)}
+                  edited={item.edited}
+                  replyCount={item.replyCount}
+                  helpfulCount={item.helpfulCount}
+                  isSample={community.isSample && item.author?.id !== viewer.id}
+                />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex items-center gap-4 rounded-2xl border border-dashed border-line-strong p-5">
+            <HandHeart aria-hidden className="size-6 shrink-0 text-primary-600" />
+            <p className="flex-1 text-[15px] text-ink-muted">
+              {myHelp.length === 0
+                ? "Add what you can help with, and we'll show neighbours who need it."
+                : "Nobody here needs what you offer right now. Matching requests will show up here as they're posted."}
+            </p>
+            {myHelp.length === 0 && (
+              <ButtonLink href="/me/edit" variant="soft" size="sm">
+                Add skills
+              </ButtonLink>
+            )}
+          </div>
+        )}
+      </section>
 
       <section aria-labelledby="like-minded">
         <div className="mb-4 flex items-end justify-between gap-4">

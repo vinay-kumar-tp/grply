@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getOwnProfileDetails } from "@/lib/data/people";
+import { getHelpedCount } from "@/lib/data/requests";
 import { getViewer } from "@/lib/data/viewer";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
@@ -43,7 +44,7 @@ async function Me({ searchParams }: { searchParams: PageProps<"/me">["searchPara
   if (!viewer.profile.onboarded) redirect("/onboarding");
 
   const saved = (await searchParams).saved === "1";
-  const { offerings, contact } = await getOwnProfileDetails(viewer);
+  const [{ offerings, contact }, helped] = await Promise.all([getOwnProfileDetails(viewer), getHelpedCount(viewer.id)]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -56,6 +57,7 @@ async function Me({ searchParams }: { searchParams: PageProps<"/me">["searchPara
 
       <ProfileView
         showVisibility
+        context={helped > 0 ? [{ type: "helped", label: `Helped ${helped} ${helped === 1 ? "neighbour" : "neighbours"}` }] : []}
         person={{
           id: viewer.id,
           name: viewer.profile.name,

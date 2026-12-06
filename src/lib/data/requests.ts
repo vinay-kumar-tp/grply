@@ -15,6 +15,8 @@ export type FeedItem = {
   edited: boolean;
   author: { id: string; name: string; avatarUrl: string | null } | null;
   replyCount: number;
+  /** Members who replied (for "needs you can help with"). */
+  replierIds: string[];
   helpfulCount: number;
   /** Name of whoever wrote the reply the asker marked as the solution. */
   solvedBy: string | null;
@@ -36,7 +38,7 @@ export async function getFeed(
     .select(
       `id, title, body, category_slug, status, created_at, edited_at, solved_reply_id,
        author:profiles!requests_author_id_fkey(id, display_name, avatar_url),
-       replies:replies!replies_request_id_fkey(id, author:profiles!replies_author_id_fkey(display_name), helpful_votes(count))`,
+       replies:replies!replies_request_id_fkey(id, author_id, author:profiles!replies_author_id_fkey(display_name), helpful_votes(count))`,
     )
     .eq("community_id", community.id)
     .order("created_at", { ascending: false })
@@ -58,6 +60,7 @@ export async function getFeed(
       edited: row.edited_at !== null,
       author: row.author ? { id: row.author.id, name: row.author.display_name, avatarUrl: row.author.avatar_url } : null,
       replyCount: replies.length,
+      replierIds: replies.map((r) => r.author_id).filter((id): id is string => Boolean(id)),
       helpfulCount: replies.reduce((sum, r) => sum + (r.helpful_votes?.[0]?.count ?? 0), 0),
       solvedBy: solving?.author?.display_name ?? null,
     };
@@ -88,7 +91,8 @@ export type RequestReply = {
   author: { id: string; name: string; avatarUrl: string | null; headline: string | null } | null;
   recommendedMember: { id: string; name: string; headline: string | null } | null;
   outside: { name: string; trade: string | null; area: string | null } | null;
-  helpful: { count: number; names: string[] };
+  offering: { label: string } | null;
+  helpful: { count: number; names: string[]; voterIds: string[]; simulated: boolean };
 };
 
 export type RequestDetail = {
@@ -126,10 +130,14 @@ export async function getRequest(id: string): Promise<RequestDetail | null> {
         `id, kind, body, ext_name, ext_trade, ext_area, created_at, edited_at, is_simulated,
          author:profiles!replies_author_id_fkey(id, display_name, avatar_url, headline),
          recommended:profiles!replies_recommended_user_id_fkey(id, display_name, headline),
-         helpful_votes(user_id, voter:profiles(display_name))`,
+         offering:offerings(label),
+         helpful_votes(user_id, is_simulated, voter:profiles(display_name))`,
       )
       .eq("request_id", id)
-      .order("created_at"),
+      .order("created_at")
+      // Stable "who found this helpful" names: earliest voters first.
+      .order("created_at", { referencedTable: "helpful_votes" })
+      .order("user_id", { referencedTable: "helpful_votes" }),
   ]);
 
   if (!request) return null;
@@ -168,9 +176,12 @@ export async function getRequest(id: string): Promise<RequestDetail | null> {
         ? { id: r.recommended.id, name: r.recommended.display_name, headline: r.recommended.headline }
         : null,
       outside: r.ext_name ? { name: r.ext_name, trade: r.ext_trade, area: r.ext_area } : null,
+      offering: r.offering ? { label: r.offering.label } : null,
       helpful: {
         count: r.helpful_votes?.length ?? 0,
         names: (r.helpful_votes ?? []).map((v) => v.voter?.display_name).filter((n): n is string => Boolean(n)),
+        voterIds: (r.helpful_votes ?? []).map((v) => v.user_id),
+        simulated: (r.helpful_votes ?? []).some((v) => v.is_simulated),
       },
     })),
   };
@@ -182,4 +193,15 @@ export async function previewRequest(id: string) {
   const { data } = await supabase.rpc("preview_request", { p_request: id });
   const row = data?.[0];
   return row ? { communityName: row.community_name, categorySlug: asCategory(row.category_slug), isSample: row.is_sample } : null;
+}
+
+/**
+ * Distinct neighbours whose request was solved by this person's reply.
+ * Simulated demo replies never count. Runs with the viewer's permissions.
+ */
+export async function getHelpedCount(userId: string): Promise<number> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("helped_neighbours", { p_user: userId });
+  if (error) return 0;
+  return data ?? 0;
 }

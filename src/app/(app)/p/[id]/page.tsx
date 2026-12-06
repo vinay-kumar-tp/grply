@@ -7,6 +7,7 @@ import { SignedOut } from "@/components/community/no-community";
 import { ProfileView } from "@/components/people/profile-view";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getOwnProfileDetails, getPerson } from "@/lib/data/people";
+import { getHelpedCount } from "@/lib/data/requests";
 import { getViewer } from "@/lib/data/viewer";
 import { sharedContext } from "@/lib/people/context";
 
@@ -40,7 +41,7 @@ async function Person({ params }: { params: PageProps<"/p/[id]">["params"] }) {
   if (id === viewer.id) redirect("/me");
 
   // Row-level security returns nothing unless you share a community (or are connected).
-  const [result, mine] = await Promise.all([getPerson(id, viewer), getOwnProfileDetails(viewer)]);
+  const [result, mine, helped] = await Promise.all([getPerson(id, viewer), getOwnProfileDetails(viewer), getHelpedCount(id)]);
   if (!result) notFound();
 
   const { person, sharedCommunities } = result;
@@ -50,6 +51,8 @@ async function Person({ params }: { params: PageProps<"/p/[id]">["params"] }) {
     memberInterests: person.offerings.filter((o) => o.kind === "interest").map((o) => o.label),
     limit: 4,
   });
+  // Real solved requests only; simulated demo replies never count.
+  if (helped > 0) context.unshift({ type: "helped", label: `Helped ${helped} ${helped === 1 ? "neighbour" : "neighbours"}` });
   const firstName = person.name.split(" ")[0];
 
   return (

@@ -6,14 +6,16 @@ import { Suspense } from "react";
 import { CategoryLabel, categories } from "@/components/domain/category-icon";
 import { ClearAskDraft } from "@/components/knowledge/clear-ask-draft";
 import { DeleteRequestButton } from "@/components/knowledge/delete-request";
+import { DeleteReplyButton, HelpfulButton, MarkSolutionButton, SolveControls } from "@/components/knowledge/reply-actions";
 import { ReplyCard } from "@/components/knowledge/reply-card";
+import { ReplyComposer } from "@/components/knowledge/reply-composer";
 import { Notice } from "@/components/ui/notice";
 import { Avatar } from "@/components/ui/avatar";
 import { SampleBadge, StatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ComingNext } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getCommunityMembers, getOwnProfileDetails } from "@/lib/data/people";
 import { getRequest, previewRequest } from "@/lib/data/requests";
 import { getViewer } from "@/lib/data/viewer";
 import { DEMO_INVITE_CODE } from "@/lib/demo";
@@ -59,6 +61,40 @@ async function RequestView({
   const sampleBy = (authorId: string | undefined) => request.isSample && authorId !== viewer?.id;
   const isOwner = Boolean(viewer && request.author?.id === viewer.id);
   const replyCount = request.replies.length;
+  // Simulated demo replies don't count as neighbours' contributions for deleting.
+  const realReplyCount = request.replies.filter((r) => !r.isSimulated).length;
+  const community = viewer?.communities.find((c) => c.id === request.communityId);
+  const canReply = Boolean(viewer && community && !isOwner);
+
+  // Who you could recommend, and what you could link when offering help.
+  const [members, mine] =
+    canReply && viewer && community
+      ? await Promise.all([getCommunityMembers(community, viewer), getOwnProfileDetails(viewer)])
+      : [[], null];
+
+  // What the viewer may do on each reply. The database enforces the same rules.
+  function replyActions(reply: NonNullable<typeof request>["replies"][number]) {
+    if (!viewer || !community) return undefined;
+    const mineReply = reply.author?.id === viewer.id;
+    const parts = [];
+    if (!mineReply && reply.author) {
+      parts.push(
+        <HelpfulButton
+          key="helpful"
+          replyId={reply.id}
+          count={reply.helpful.count}
+          voted={reply.helpful.voterIds.includes(viewer.id)}
+        />,
+      );
+    }
+    if (isOwner && request!.status === "open" && !mineReply && reply.author) {
+      parts.push(
+        <MarkSolutionButton key="solve" requestId={request!.id} replyId={reply.id} name={reply.author.name.split(" ")[0]} />,
+      );
+    }
+    if (mineReply && reply.id !== request!.solvedReplyId) parts.push(<DeleteReplyButton key="remove" replyId={reply.id} />);
+    return parts.length ? parts : undefined;
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -120,16 +156,27 @@ async function RequestView({
             <ButtonLink href={`/r/${request.id}/edit`} variant="secondary" size="sm" icon={<Pencil aria-hidden className="size-4" />}>
               Edit
             </ButtonLink>
-            {replyCount === 0 && <DeleteRequestButton requestId={request.id} />}
-            {replyCount > 0 && (
+            {realReplyCount === 0 && <DeleteRequestButton requestId={request.id} />}
+            <SolveControls requestId={request.id} status={request.status} hasReplies={replyCount > 0} />
+            {realReplyCount > 0 && request.status === "open" && (
               <p className="basis-full text-sm text-ink-muted">
-                {replyCount === 1 ? "A neighbour has" : `${replyCount} neighbours have`} replied, so this discussion stays
-                for others with the same question. Instead of deleting, you&apos;ll be able to mark it solved in the next update.
+                {realReplyCount === 1 ? "A neighbour has" : `${realReplyCount} neighbours have`} replied, so this discussion stays
+                for others with the same question. If a reply sorted it, choose it below.
               </p>
             )}
           </div>
         )}
       </article>
+
+      {request.status === "solved" && !solution && (
+        <p className="flex items-start gap-3 rounded-2xl bg-marigold-50 p-4 text-sm text-marigold-800 ring-1 ring-marigold-200">
+          <CheckCircle2 aria-hidden className="mt-0.5 size-5 shrink-0" />
+          <span>
+            <span className="font-bold">Solved.</span> {askerFirst} sorted it another way. The replies stay here for anyone
+            with the same question.
+          </span>
+        </p>
+      )}
 
       {solution && (
         <a
@@ -143,7 +190,7 @@ async function RequestView({
             {solution.kind === "recommend" && solution.outside
               ? `recommendation (${solution.outside.name}${solution.outside.trade ? `, ${solution.outside.trade.toLowerCase()}` : ""})`
               : "reply"}{" "}
-            as what worked.
+            as what worked{solution.isSimulated ? " (a simulated demo reply)" : ""}.
           </span>
         </a>
       )}
@@ -166,6 +213,7 @@ async function RequestView({
                 askerFirstName={askerFirst}
                 showSampleBadge={sampleBy(reply.author?.id)}
                 postedAgo={timeAgo(reply.createdAt)}
+                actions={replyActions(reply)}
               />
             ))}
           </div>
@@ -175,8 +223,26 @@ async function RequestView({
             next neighbour with the same question.
           </p>
         )}
-        <ComingNext>Replying, helpful votes and sharing arrive in the next stages</ComingNext>
       </section>
+
+      {canReply && (
+        <ReplyComposer
+          requestId={request.id}
+          askerFirstName={askerFirst}
+          demoNote={Boolean(viewer?.isGuest && request.isSample)}
+          members={members
+            .filter((m) => m.id !== viewer?.id && m.id !== request.author?.id)
+            .map((m) => ({
+              id: m.id,
+              name: m.name,
+              headline: m.headline,
+              offers: m.offerings.filter((o) => o.kind !== "interest").map((o) => o.label),
+            }))}
+          myOfferings={(mine?.offerings ?? [])
+            .filter((o) => o.kind !== "interest" && o.visibility !== "hidden")
+            .map((o) => ({ id: o.id, label: o.label }))}
+        />
+      )}
     </div>
   );
 }

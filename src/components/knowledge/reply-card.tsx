@@ -1,4 +1,5 @@
-import { CheckCircle2, HandHeart, MapPin, ThumbsUp, UserRound } from "lucide-react";
+import { CheckCircle2, FlaskConical, HandHeart, MapPin, Package, ThumbsUp, UserRound } from "lucide-react";
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Avatar } from "@/components/ui/avatar";
 import { SampleBadge } from "@/components/ui/badge";
@@ -24,12 +25,15 @@ export function ReplyCard({
   askerFirstName,
   showSampleBadge,
   postedAgo,
+  actions,
 }: {
   reply: RequestReply;
   isSolution: boolean;
   askerFirstName: string;
   showSampleBadge: boolean;
   postedAgo: string;
+  /** Helpful, solve and remove controls, when the viewer may use them. */
+  actions?: ReactNode;
 }) {
   const author = reply.author;
   const badge = reply.kind === "answer" ? null : kindBadges[reply.kind];
@@ -67,7 +71,13 @@ export function ReplyCard({
             ) : (
               <span className="font-semibold text-ink-muted">Former member</span>
             )}
-            {showSampleBadge && <SampleBadge />}
+            {showSampleBadge && !reply.isSimulated && <SampleBadge />}
+            {reply.isSimulated && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-dashed border-marigold-500 bg-marigold-50 px-2 py-0.5 text-[11px] font-semibold text-marigold-800">
+                <FlaskConical aria-hidden className="size-3" />
+                Simulated demo reply
+              </span>
+            )}
             {badge && (
               <span className="inline-flex items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-[11px] font-semibold text-primary-800">
                 <badge.icon aria-hidden className="size-3" />
@@ -84,6 +94,23 @@ export function ReplyCard({
       </header>
 
       <p className="mt-3 whitespace-pre-line text-[15px] leading-relaxed text-ink">{reply.body}</p>
+
+      {reply.offering && author && (
+        <Link
+          href={`/p/${author.id}`}
+          className="mt-3 inline-flex max-w-full items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-sm font-medium text-primary-900 hover:bg-primary-100"
+        >
+          <Package aria-hidden className="size-4 shrink-0 text-primary-600" />
+          <span className="truncate">Offers: {reply.offering.label}</span>
+        </Link>
+      )}
+
+      {reply.isSimulated && (
+        <p className="mt-3 text-xs text-marigold-800">
+          Written automatically for the demo from this sample neighbour&apos;s profile, so you can try the whole flow. In a real
+          community, neighbours reply themselves.
+        </p>
+      )}
 
       {reply.outside && (
         <div className="mt-3 flex items-start gap-3 rounded-xl bg-paper px-4 py-3">
@@ -124,13 +151,20 @@ export function ReplyCard({
       )}
 
       {helped && (
-        <p className="mt-3 inline-flex items-center gap-1.5 text-sm text-ink-muted">
+        <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-ink-muted">
           <ThumbsUp aria-hidden className="size-4 text-primary-600" />
           <span>
             <span className="font-semibold text-ink">{reply.helpful.count}</span> · {helped}
           </span>
+          {reply.helpful.simulated && (
+            <span className="rounded-full bg-marigold-50 px-2 py-0.5 text-[11px] font-semibold text-marigold-800">
+              Simulated demo reaction
+            </span>
+          )}
         </p>
       )}
+
+      {actions && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">{actions}</div>}
     </article>
   );
 }

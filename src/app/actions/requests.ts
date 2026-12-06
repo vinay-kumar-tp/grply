@@ -87,6 +87,14 @@ export async function createRequest(_prev: RequestFormState, formData: FormData)
   if (error || !data) return explain(error, "We couldn't post your request. Please try again.");
 
   await logEvent("request.created", community.id, data.id);
+
+  // Solo demo: a sample neighbour whose offering fits gives one labelled,
+  // simulated reply, so a judge can try receiving help and solving.
+  if (viewer.isGuest && community.isSample) {
+    const { error: demoError } = await supabase.rpc("demo_sample_reply", { p_request: data.id });
+    if (demoError) console.error("[demo] sample reply failed:", demoError.message);
+  }
+
   (await cookies()).set(CURRENT_COMMUNITY_COOKIE, community.id, {
     path: "/",
     sameSite: "lax",

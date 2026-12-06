@@ -211,3 +211,134 @@ test('the Ask form and the database use the same contact-detail rule', async () 
     assert.equal(hasContactInfo(text), db_says, text)
   }
 })
+
+// --- Phase 2C: participation ----------------------------------------------------
+
+test('nobody can reply to their own request', async () => {
+  const [mine] = await as(U.alice, () =>
+    rows(`insert into public.requests (community_id, author_id, title) values ($1, $2, 'Need a good dentist nearby') returning id`, [C.real, U.alice]),
+  )
+  await denied(as(U.alice, () => db.query(`insert into public.replies (request_id, author_id, body) values ($1, $2, 'Answering myself')`, [mine.id, U.alice])))
+  await as(U.bob, () => db.query(`insert into public.replies (request_id, author_id, body) values ($1, $2, 'Try the one on 9th Main')`, [mine.id, U.bob]))
+})
+
+test('an offer can only link the replier\'s own offering; no recommending yourself', async () => {
+  const [req] = await rows(`select id from public.requests where title = 'Need a good dentist nearby'`)
+  const [bobOffer] = await as(U.bob, () =>
+    rows(`insert into public.offerings (user_id, kind, label) values ($1, 'service', 'Dental appointments help') returning id`, [U.bob]),
+  )
+  const [aliceOffer] = await as(U.alice, () =>
+    rows(`insert into public.offerings (user_id, kind, label) values ($1, 'service', 'Alice offering') returning id`, [U.alice]),
+  )
+  await denied(
+    as(U.bob, () => db.query(`insert into public.replies (request_id, author_id, kind, body, offering_id) values ($1, $2, 'offer', 'I can help', $3)`, [req.id, U.bob, aliceOffer.id])),
+    'linking someone else\'s offering',
+  )
+  await as(U.bob, () => db.query(`insert into public.replies (request_id, author_id, kind, body, offering_id) values ($1, $2, 'offer', 'I can help', $3)`, [req.id, U.bob, bobOffer.id]))
+  await assert.rejects(
+    as(U.bob, () => db.query(`insert into public.replies (request_id, author_id, kind, body, recommended_user_id) values ($1, $2, 'recommend', 'Me!', $2)`, [req.id, U.bob])),
+    /replies_not_self_recommended/,
+  )
+})
+
+test('helpful votes: add, remove, never your own, never twice', async () => {
+  const [reply] = await rows(`select id from public.replies where body = 'Try the one on 9th Main'`)
+  await as(U.alice, () => db.query(`insert into public.helpful_votes (reply_id, user_id) values ($1, $2)`, [reply.id, U.alice]))
+  await assert.rejects(as(U.alice, () => db.query(`insert into public.helpful_votes (reply_id, user_id) values ($1, $2)`, [reply.id, U.alice])), /duplicate key/)
+  await denied(as(U.bob, () => db.query(`insert into public.helpful_votes (reply_id, user_id) values ($1, $2)`, [reply.id, U.bob])), 'own reply')
+  await as(U.alice, async () => {
+    const res = await db.query(`delete from public.helpful_votes where reply_id = $1 and user_id = $2`, [reply.id, U.alice])
+    assert.equal(res.affectedRows, 1, 'undo removes the vote')
+  })
+  await as(U.bob, async () => {
+    const res = await db.query(`delete from public.helpful_votes where reply_id = $1`, [reply.id])
+    assert.equal(res.affectedRows, 0, 'cannot remove someone else\'s vote')
+  })
+})
+
+test('solving: owner only, with a reply from the same request; reopening clears it', async () => {
+  const [req] = await rows(`select id from public.requests where title = 'Need a good dentist nearby'`)
+  const [reply] = await rows(`select id from public.replies where body = 'Try the one on 9th Main'`)
+  const [elsewhere] = await rows(`select id from public.replies where request_id <> $1 limit 1`, [req.id])
+  await as(U.bob, async () => {
+    const res = await db.query(`update public.requests set status = 'solved', solved_reply_id = $1 where id = $2`, [reply.id, req.id])
+    assert.equal(res.affectedRows, 0, 'only the asker can solve')
+  })
+  await assert.rejects(
+    as(U.alice, () => db.query(`update public.requests set status = 'solved', solved_reply_id = $1 where id = $2`, [elsewhere.id, req.id])),
+    /foreign key/,
+    'a reply from another request is rejected',
+  )
+  // Bob already solved one of Alice's earlier requests: helping her again
+  // still counts her once (distinct neighbours, not replies).
+  const [{ n: before }] = await as(U.alice, () => rows(`select public.helped_neighbours($1) as n`, [U.bob]))
+  assert.equal(before, 1)
+  await as(U.alice, () => db.query(`update public.requests set status = 'solved', solved_reply_id = $1 where id = $2`, [reply.id, req.id]))
+  const [{ n }] = await as(U.alice, () => rows(`select public.helped_neighbours($1) as n`, [U.bob]))
+  assert.equal(n, 1, 'two solved requests from the same neighbour count once')
+  await as(U.bob, async () => {
+    const res = await db.query(`delete from public.replies where id = $1`, [reply.id])
+    assert.equal(res.affectedRows, 0, 'the chosen solution cannot be deleted')
+  })
+  await as(U.alice, () => db.query(`update public.requests set status = 'open', solved_reply_id = null where id = $1`, [req.id]))
+  const [{ n: after }] = await as(U.alice, () => rows(`select public.helped_neighbours($1) as n`, [U.bob]))
+  assert.equal(after, 1, 'reopening removes this solve; the earlier one still counts')
+  const [{ solved }] = await rows(`select count(*)::int as solved from public.requests where solved_reply_id = $1`, [reply.id])
+  assert.equal(solved, 0, 'the solving link is cleared')
+  const replies = await rows(`select count(*)::int as c from public.replies where request_id = $1`, [req.id])
+  assert.equal(replies[0].c, 2, 'reopening keeps the discussion')
+})
+
+test('demo responses: guests only, own request, sample community, always simulated', async () => {
+  await assert.rejects(as(U.alice, () => rows(`select public.demo_sample_reply($1)`, [R.realQ])), /only for guests/, 'real members cannot trigger demo replies')
+  await assert.rejects(
+    as(U.g2, () => rows(`select public.demo_sample_reply($1)`, [R.sampleQ])),
+    /Only on your own request/,
+    'not on someone else\'s request',
+  )
+
+  await as(U.sam, () => db.query(`insert into public.offerings (user_id, kind, label, category_slug) values ($1, 'service', 'Maths tutoring', 'tutors')`, [U.sam]))
+  const [guestReq] = await as(U.g2, () =>
+    rows(`insert into public.requests (community_id, author_id, title, category_slug) values ($1, $2, 'Maths tutor for Class 8', 'tutors') returning id`, [C.demo, U.g2]),
+  )
+  const [{ demo_sample_reply: replyId }] = await as(U.g2, () => rows(`select public.demo_sample_reply($1)`, [guestReq.id]))
+  const [reply] = await rows(`select author_id, kind, is_simulated, offering_id is not null as linked from public.replies where id = $1`, [replyId])
+  assert.deepEqual(reply, { author_id: U.sam, kind: 'offer', is_simulated: true, linked: true })
+  const [{ demo_sample_reply: again }] = await as(U.g2, () => rows(`select public.demo_sample_reply($1)`, [guestReq.id]))
+  assert.equal(again, null, 'only one simulated reply per request')
+
+  // Solving with a simulated reply never counts as real help.
+  await as(U.g2, () => db.query(`update public.requests set status = 'solved', solved_reply_id = $1 where id = $2`, [replyId, guestReq.id]))
+  const [{ n }] = await as(U.g2, () => rows(`select public.helped_neighbours($1) as n`, [U.sam]))
+  assert.equal(n, 0)
+
+  // The guest helps a sample neighbour; the sample asker's helpful vote is simulated.
+  const [guestReply] = await as(U.g2, () =>
+    rows(`insert into public.replies (request_id, author_id, body) values ($1, $2, 'Suresh is good') returning id`, [R.sampleQ, U.g2]),
+  )
+  const [{ demo_sample_helpful: done }] = await as(U.g2, () => rows(`select public.demo_sample_helpful($1)`, [guestReply.id]))
+  assert.equal(done, true)
+  const [vote] = await rows(`select user_id, is_simulated from public.helpful_votes where reply_id = $1`, [guestReply.id])
+  assert.deepEqual(vote, { user_id: U.sam, is_simulated: true })
+  const [{ demo_sample_helpful: notOthers }] = await as(U.g1, () => rows(`select public.demo_sample_helpful($1)`, [guestReply.id]))
+  assert.equal(notOthers, false, 'cannot trigger it for someone else\'s reply')
+
+  const seenByOtherGuest = await as(U.g1, () => rows(`select id from public.replies where id in ($1, $2)`, [replyId, guestReply.id]))
+  assert.equal(seenByOtherGuest.length, 0, 'other guests see none of it')
+  const demoEvents = await rows(`select bool_and(is_demo) as all_demo, count(*)::int as n from public.events where name like 'demo.%'`)
+  assert.deepEqual(demoEvents[0], { all_demo: true, n: 2 })
+})
+
+test('a simulated demo reply does not stop a guest deleting their own request', async () => {
+  const [req] = await as(U.g2, () =>
+    rows(`insert into public.requests (community_id, author_id, title, category_slug) values ($1, $2, 'Maths tutor for my daughter', 'tutors') returning id`, [C.demo, U.g2]),
+  )
+  const [{ demo_sample_reply: replyId }] = await as(U.g2, () => rows(`select public.demo_sample_reply($1)`, [req.id]))
+  assert.ok(replyId)
+  await as(U.g2, async () => {
+    const res = await db.query(`delete from public.requests where id = $1`, [req.id])
+    assert.equal(res.affectedRows, 1)
+  })
+  const [{ c }] = await rows(`select count(*)::int as c from public.replies where id = $1`, [replyId])
+  assert.equal(c, 0, 'the simulated reply goes with it')
+})
