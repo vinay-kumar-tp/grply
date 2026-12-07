@@ -118,9 +118,9 @@ test('invite previews count real members only', async () => {
 })
 
 test('guests discover only sample people beyond their community', async () => {
-  const found = await as(U.guestOne, () => rows(`select user_id from public.search_external_people('scooter')`))
+  const found = await as(U.guestOne, () => rows(`select user_id from public.search_people_external(array['scooter'])`))
   assert.deepEqual(ids(found, 'user_id'), [U.sampleArjun], 'not the real member offering scooter servicing')
-  const realFound = await as(U.realAsha, () => rows(`select user_id from public.search_external_people('scooter')`))
+  const realFound = await as(U.realAsha, () => rows(`select user_id from public.search_people_external(array['scooter'])`))
   assert.ok(!ids(realFound, 'user_id').includes(U.sampleArjun), 'real users never see sample people')
 })
 
@@ -144,7 +144,7 @@ test('a guest can save their own profile, offerings and discovery choice', async
     const res = await db.query(`update public.memberships set discoverable_externally = true where user_id = $1`, [U.guestTwo])
     assert.equal(res.affectedRows, 1)
   })
-  const found = await as(U.guestOne, () => rows(`select user_id from public.search_external_people('spoken english')`))
+  const found = await as(U.guestOne, () => rows(`select user_id from public.search_people_external(array['spoken', 'english'])`))
   assert.equal(found.length, 0, 'even when discoverable, a guest is never shown to others')
 })
 

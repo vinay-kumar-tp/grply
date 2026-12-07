@@ -142,8 +142,10 @@ test('hiding from people search also hides you from cross-community discovery', 
   await db.exec(`
     update public.communities set discovery_policy = 'opted_in', allow_name_external = true where id = '${C.r1}';
     update public.memberships set discoverable_externally = true where user_id = '${U.eve}';
+    -- Phase 4A reciprocity: Carol's own community must take part for her to search others.
+    update public.communities set discovery_policy = 'opted_in' where id = '${C.r2}';
   `)
-  const external = () => as(U.carol, async () => (await db.query(`select user_id from public.search_external_people('maths tutoring')`)).rows.map((r) => r.user_id))
+  const external = () => as(U.carol, async () => (await db.query(`select user_id from public.search_people_external($1)`, [['maths', 'tutoring']])).rows.map((r) => r.user_id))
   try {
     assert.ok(!(await external()).includes(U.eve), 'hidden from people search: hidden from outsiders too')
     await as(U.eve, () => db.query(`update public.profiles set discoverable = true where id = $1`, [U.eve]))
@@ -151,7 +153,7 @@ test('hiding from people search also hides you from cross-community discovery', 
   } finally {
     await as(U.eve, () => db.query(`update public.profiles set discoverable = false where id = $1`, [U.eve]))
     await db.exec(`
-      update public.communities set discovery_policy = 'off' where id = '${C.r1}';
+      update public.communities set discovery_policy = 'off' where id in ('${C.r1}', '${C.r2}');
       update public.memberships set discoverable_externally = false where user_id = '${U.eve}';
     `)
   }

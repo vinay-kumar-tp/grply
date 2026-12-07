@@ -107,6 +107,13 @@ export type ConnectionPerson = {
   headline: string | null;
   locality: string | null;
   isSample: boolean;
+  /**
+   * False across communities: only the card (first name and initial, photo)
+   * and the offerings they show other communities, never the profile.
+   */
+  profileVisible: boolean;
+  /** Across communities: the offerings they show other communities. */
+  externalOfferings: string[];
 };
 
 export type ConnectionItem = {
@@ -123,6 +130,8 @@ export type ConnectionItem = {
   requestContext: { id: string; title: string } | null;
   /** For ended connections: whether the viewer was the one who removed it. */
   removedByMe: boolean;
+  /** Between people in different communities (Phase 4A). */
+  crossCommunity: boolean;
   removedAt: string | null;
 };
 
@@ -149,7 +158,7 @@ export async function getInbox(viewer: Viewer): Promise<Inbox> {
   const { data: rows, error } = await supabase
     .from("connection_requests")
     .select(
-      "id, from_user, to_user, status, note, context_community_id, context_offering_id, context_request_id, created_at, responded_at, is_simulated, removed_by, removed_at",
+      "id, from_user, to_user, status, note, context_community_id, context_offering_id, context_request_id, created_at, responded_at, is_simulated, removed_by, removed_at, scope",
     )
     // Row-level security returns only requests the viewer sent or received.
     .or(
@@ -180,7 +189,26 @@ export async function getInbox(viewer: Viewer): Promise<Inbox> {
       : Promise.resolve({ data: [] }),
   ]);
 
-  const people = new Map((profiles ?? []).map((p) => [p.id, p]));
+  const people = new Map<string, { id: string; display_name: string; avatar_url: string | null; headline: string | null; locality: string | null }>(
+    (profiles ?? []).map((p) => [p.id, p]),
+  );
+  // Across communities, the person you asked keeps their profile private until
+  // they accept: just their first name, initial and photo.
+  const unseen = otherIds.filter((id) => !people.has(id));
+  const cardOnly = new Set<string>();
+  const external = new Map<string, string[]>();
+  if (unseen.length) {
+    const [{ data: cards }, { data: shown }] = await Promise.all([
+      supabase.rpc("connection_people", { p_users: unseen }),
+      // Row-level security returns only offerings marked for other communities, and only while pending or connected.
+      supabase.from("offerings").select("user_id, label").in("user_id", unseen).eq("visibility", "external").order("created_at"),
+    ]);
+    for (const c of cards ?? []) {
+      cardOnly.add(c.user_id);
+      people.set(c.user_id, { id: c.user_id, display_name: c.display_name, avatar_url: c.avatar_url, headline: null, locality: null });
+    }
+    for (const o of shown ?? []) external.set(o.user_id, [...(external.get(o.user_id) ?? []), o.label]);
+  }
   const offeringLabels = new Map((offerings ?? []).map((o) => [o.id, o.label]));
   const communityNames = new Map(viewer.communities.map((c) => [c.id, c.name]));
   const contactsBy = new Map((contacts ?? []).map((c) => [c.user_id, { method: c.method, value: c.value }]));
@@ -206,6 +234,8 @@ export async function getInbox(viewer: Viewer): Promise<Inbox> {
         locality: p.locality,
         // Guests only ever meet sample neighbours; real members never do.
         isSample: viewer.isGuest,
+        profileVisible: !cardOnly.has(p.id),
+        externalOfferings: external.get(p.id) ?? [],
       },
       note: r.note,
       communityName: r.context_community_id ? (communityNames.get(r.context_community_id) ?? null) : null,
@@ -219,6 +249,7 @@ export async function getInbox(viewer: Viewer): Promise<Inbox> {
           ? { id: r.context_request_id, title: titles.get(r.context_request_id)! }
           : null,
       removedByMe: r.removed_by === viewer.id,
+      crossCommunity: r.scope === "cross_community",
       removedAt: r.removed_at,
     };
     if (r.status === "removed") {

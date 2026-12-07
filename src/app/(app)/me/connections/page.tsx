@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { AlertTriangle, ArrowLeft, Clock3, Handshake, Inbox, Info, Send, UserMinus, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Clock3, Globe2, Handshake, Inbox, Info, Send, UserMinus, XCircle } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
 import {
   AnswerButtons,
+  BlockButton,
   RemoveConnectionButton,
   SimulateAnswer,
   SimulateIncoming,
@@ -252,9 +253,13 @@ function Ended({ items }: { items: ConnectionItem[] }) {
             >
               <UserMinus aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
               <span>
-                <Link href={`/p/${item.person.id}`} className="font-semibold text-ink hover:underline">
-                  {item.person.name}
-                </Link>
+                {item.person.profileVisible ? (
+                  <Link href={`/p/${item.person.id}`} className="font-semibold text-ink hover:underline">
+                    {item.person.name}
+                  </Link>
+                ) : (
+                  <span className="font-semibold text-ink">{item.person.name}</span>
+                )}
                 {item.removedByMe
                   ? ` · You removed this connection ${timeAgo(when)}. You can send ${firstName} a new connection request, subject to the usual limits and eligibility.`
                   : ` · ${firstName} ended this connection ${timeAgo(when)}. You can ask to connect again after ${shortDate(again)}.`}
@@ -304,15 +309,24 @@ function ItemCard({
   return (
     <article className="rounded-2xl border border-line bg-surface p-4">
       <div className="flex gap-3.5">
-        <Link href={`/p/${person.id}`} className="shrink-0 rounded-full" tabIndex={-1} aria-hidden>
+        {person.profileVisible ? (
+          <Link href={`/p/${person.id}`} className="shrink-0 rounded-full" tabIndex={-1} aria-hidden>
+            <Avatar name={person.name} src={person.avatarUrl} size="lg" />
+          </Link>
+        ) : (
           <Avatar name={person.name} src={person.avatarUrl} size="lg" />
-        </Link>
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <h3 className="truncate text-[17px] font-bold text-ink">
-              <Link href={`/p/${person.id}`} className="hover:underline">
-                {person.name}
-              </Link>
+              {/* Across communities there is no profile to open, only what they chose to show. */}
+              {person.profileVisible ? (
+                <Link href={`/p/${person.id}`} className="hover:underline">
+                  {person.name}
+                </Link>
+              ) : (
+                person.name
+              )}
             </h3>
             {person.isSample && <SampleBadge />}
             {item.isSimulated && (
@@ -322,8 +336,17 @@ function ItemCard({
             )}
           </div>
           {person.headline && <p className="mt-0.5 text-sm text-ink-muted">{person.headline}</p>}
+          {!person.profileVisible && person.externalOfferings.length > 0 && (
+            <p className="mt-0.5 text-sm text-ink-muted">Offers {person.externalOfferings.join(" · ")}</p>
+          )}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-subtle">
             {status}
+            {item.crossCommunity && (
+              <span className="inline-flex items-center gap-1 font-medium text-primary-700">
+                <Globe2 aria-hidden className="size-3.5" />
+                Another community
+              </span>
+            )}
             {item.requestContext ? (
               <Link href={`/r/${item.requestContext.id}`} className="hover:text-ink hover:underline">
                 Related to &ldquo;{item.requestContext.title}&rdquo;
@@ -344,7 +367,13 @@ function ItemCard({
         <p className="mt-3 text-sm italic text-ink-subtle">No note</p>
       )}
 
-      {actions && <div className="mt-3 flex flex-wrap items-center gap-2">{actions}</div>}
+      {(actions || !person.profileVisible) && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {actions}
+          {/* No profile page to block from, so offer it here. */}
+          {!person.profileVisible && <BlockButton userId={person.id} name={person.name} blocked={false} />}
+        </div>
+      )}
     </article>
   );
 }

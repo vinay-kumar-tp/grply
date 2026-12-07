@@ -141,7 +141,7 @@ test('signed-out visitors can preview an invite, and see when it is a demo', asy
 
 test('signed-out visitors cannot join or search', async () => {
   await denied(as(null, () => rows(`select public.join_community('BANYAN01')`)))
-  await denied(as(null, () => rows(`select * from public.search_external_people('photography')`)))
+  await denied(as(null, () => rows(`select * from public.search_people_external(array['photography'])`)))
 })
 
 // --- offerings & cross-community discovery -----------------------------------
@@ -156,10 +156,19 @@ test('outsiders cannot read another community\'s offerings directly', async () =
   assert.equal(labels.length, 0)
 })
 
+// Phase 4A: search_people_external() replaced search_external_people(), with
+// the same two permissions plus reciprocity (the searcher's own community
+// must take part). Banyan, Alice's community, has discovery off until its
+// admin (Alice) turns it on.
+const external = (who, term) =>
+  as(who, () => rows(`select user_id, display_name, offering_label, other_offerings, community_name from public.search_people_external($1)`, [[term]]))
+const setBanyan = (policy) =>
+  as(U.alice, () => db.query(`update public.communities set discovery_policy = $1 where id = $2`, [policy, C.banyan]))
+
 test('external search needs community permission AND member consent', async () => {
-  const results = await as(U.alice, () =>
-    rows(`select user_id, display_name, offering_label, community_name from public.search_external_people('photography')`),
-  )
+  assert.deepEqual(await external(U.alice, 'photography'), [], "Alice's own community doesn't take part: she can't search others")
+  await setBanyan('opted_in')
+  const results = await external(U.alice, 'photography')
   const ids = results.map((r) => r.user_id)
   assert.ok(ids.includes(U.carol), 'carol: community opted in + consented')
   assert.ok(!ids.includes(U.dave), 'dave: community opted in but no consent')
@@ -169,11 +178,14 @@ test('external search needs community permission AND member consent', async () =
   const carol = results.find((r) => r.user_id === U.carol)
   assert.equal(carol.display_name, 'Carol T.', 'only first name and initial')
   assert.equal(carol.community_name, 'Shutterbugs')
-  assert.ok(!results.some((r) => r.offering_label === 'Photo editing lessons'), 'community-only offering not exposed')
+  assert.ok(
+    !results.some((r) => r.offering_label === 'Photo editing lessons' || r.other_offerings.includes('Photo editing lessons')),
+    'community-only offering not exposed',
+  )
 })
 
 test('the demo account only discovers sample people in other sample communities', async () => {
-  const results = await as(U.demo, () => rows(`select user_id from public.search_external_people('photography')`))
+  const results = await external(U.demo, 'photography')
   assert.deepEqual(results.map((r) => r.user_id), [U.sam])
 })
 
@@ -181,11 +193,13 @@ test('withdrawing consent removes a member from external search', async () => {
   await as(U.carol, () =>
     db.query(`update public.memberships set discoverable_externally = false where user_id = $1`, [U.carol]),
   )
-  const results = await as(U.alice, () => rows(`select user_id from public.search_external_people('photography')`))
+  const results = await external(U.alice, 'photography')
   assert.equal(results.length, 0)
   await as(U.carol, () =>
     db.query(`update public.memberships set discoverable_externally = true where user_id = $1`, [U.carol]),
   )
+  await setBanyan('off')
+  assert.deepEqual(await external(U.alice, 'photography'), [], 'turning the community off stops it at once')
 })
 
 test('members cannot change their own role or a community\'s sample flag', async () => {
@@ -382,9 +396,9 @@ test('policy helpers are not exposed as public API functions', async () => {
   assert.deepEqual(
     exposed.map((r) => r.proname),
     [
-      'block_member', 'connection_contacts', 'demo_sample_connection_request', 'demo_sample_connection_response',
+      'block_member', 'connection_contacts', 'connection_people', 'demo_sample_connection_request', 'demo_sample_connection_response',
       'demo_sample_helpful', 'demo_sample_reply', 'helped_neighbours', 'join_community', 'preview_community',
-      'preview_request', 'remove_connection', 'respond_connection_request', 'search_external_people', 'search_knowledge', 'search_people',
+      'preview_request', 'remove_connection', 'respond_connection_request', 'search_knowledge', 'search_people', 'search_people_external',
       'send_connection_request', 'unblock_member', 'withdraw_connection_request',
     ],
     'only the intended RPCs live in the API-exposed schema',

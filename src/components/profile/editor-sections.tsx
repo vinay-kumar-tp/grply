@@ -383,7 +383,9 @@ export function PrivacySection({
           label="Let people in other communities find what I offer"
           description={
             <>
-              They&apos;d see your first name, photo and what you offer, never your interests, bio or contact.
+              People in other communities that also take part would see your first name, photo and what you offer, and
+              could ask to connect. Never your interests, bio, requests or contact. Turn it off any time; it applies at
+              once.
               {!state.searchable ? (
                 <span className="mt-1 block text-marigold-800">
                   You&apos;re hidden from people search, so nobody outside can find you either.

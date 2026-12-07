@@ -3,6 +3,7 @@ import { Globe2, Lock } from "lucide-react";
 import QRCode from "qrcode";
 import { Suspense } from "react";
 import { CommunityTop } from "@/components/community/community-top";
+import { DiscoverySettings } from "@/components/community/discovery-settings";
 import { InviteCard } from "@/components/community/invite-card";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
 import { ComingNext } from "@/components/ui/page-header";
@@ -59,6 +60,13 @@ async function About() {
           isSample={community.isSample}
         />
 
+        {community.role === "admin" && (
+          <DiscoverySettings
+            communityName={community.name}
+            initial={{ discovery: community.discoveryPolicy === "opted_in", showName: community.allowNameExternal }}
+          />
+        )}
+
         <section className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
           <h2 className="text-lg font-bold">Privacy in this community</h2>
           <ul className="mt-3 flex flex-col gap-3 text-[15px] text-ink-muted">
@@ -74,7 +82,7 @@ async function About() {
             <li className="flex gap-3">
               <Globe2 aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-600" />
               {community.discoveryPolicy === "opted_in"
-                ? "Members who choose to can be found by people in other communities, for what they offer only."
+                ? "Members who choose to can be found by people in other communities that also take part: first name, photo and what they offer only."
                 : "Discovery beyond this community is off. Nobody outside can find members."}
             </li>
           </ul>

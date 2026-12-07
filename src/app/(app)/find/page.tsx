@@ -4,6 +4,7 @@ import {
   ArrowRight,
   CheckCircle2,
   CircleDot,
+  Globe2,
   MessageCircle,
   SearchX,
   ShieldCheck,
@@ -16,6 +17,7 @@ import { Suspense, type ReactNode } from "react";
 import { CategoryLabel } from "@/components/domain/category-icon";
 import { Marked } from "@/components/domain/marked";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
+import { ExternalPersonCard } from "@/components/people/external-person-card";
 import { PersonResultCard } from "@/components/people/person-result-card";
 import { SampleBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
@@ -25,6 +27,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SearchBar } from "@/components/ui/search-bar";
 import { LoadingList } from "@/components/ui/skeleton";
 import { getConnectionStates } from "@/lib/data/connections";
+import { externalAccess, searchExternal } from "@/lib/data/external-search";
 import { searchPeople, type PersonResult } from "@/lib/data/people-search";
 import { searchKnowledge, withBestReplies, type KnowledgeResult } from "@/lib/data/search";
 import { getViewer, type Viewer } from "@/lib/data/viewer";
@@ -41,11 +44,12 @@ const EXAMPLES = ["maths tutor", "electrician", "eggless cake", "income tax", "y
 
 const fieldText = { title: "title", body: "description", reply: "reply" } as const;
 
-type Tab = "all" | "people" | "questions";
+type Tab = "all" | "people" | "questions" | "beyond";
 const TABS: { id: Tab; label: string }[] = [
   { id: "all", label: "All" },
   { id: "people", label: "People" },
   { id: "questions", label: "Questions & answers" },
+  { id: "beyond", label: "Across communities" },
 ];
 
 function findHref(query: string, tab: Tab, page = 1) {
@@ -73,7 +77,8 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
 
   const params = await searchParams;
   const query = (typeof params.q === "string" ? params.q : "").slice(0, MAX_QUERY_LENGTH).trim();
-  const tab: Tab = params.type === "people" || params.type === "questions" ? params.type : "all";
+  const tab: Tab =
+    params.type === "people" || params.type === "questions" || params.type === "beyond" ? params.type : "all";
   const page = Math.max(1, Math.min(5, Number(params.page) || 1));
   const hasWords = query ? queryToGroups(query).words.length > 0 : false;
 
@@ -92,7 +97,9 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
         {tab !== "all" && <input type="hidden" name="type" value={tab} />}
         <p className="flex items-center gap-1.5 text-xs text-ink-subtle">
           <ShieldCheck aria-hidden className="size-3.5 shrink-0" />
-          Only members of your communities show up. Contact details are never shown here.
+          {tab === "beyond"
+            ? "Only people whose community and who themselves said yes show up. Contact details are never shown here."
+            : "Only members of your communities show up. Contact details are never shown here."}
         </p>
       </Form>
 
@@ -107,7 +114,7 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
         </EmptyState>
       ) : (
         <>
-          <FilterRow label="Result type">
+          <FilterRow label="Result type" wrap>
             {TABS.map((t) => (
               <li key={t.id}>
                 <FilterLink href={findHref(query, t.id)} active={tab === t.id}>
@@ -126,7 +133,18 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
               <Suspense key={`answers:${query}`} fallback={<LoadingList label="Searching answers" />}>
                 <KnowledgeResults query={query} viewerId={viewer.id} multiCommunity={viewer.communities.length > 1} preview />
               </Suspense>
+              <Link
+                href={findHref(query, "beyond")}
+                className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-primary-700 hover:underline"
+              >
+                <Globe2 aria-hidden className="size-4" />
+                Look for &ldquo;{query}&rdquo; in other communities
+              </Link>
             </div>
+          ) : tab === "beyond" ? (
+            <Suspense key={`beyond:${query}`} fallback={<LoadingList label="Searching other communities" />}>
+              <ExternalResults query={query} viewer={viewer} />
+            </Suspense>
           ) : tab === "people" ? (
             <Suspense key={`people:${query}:${page}`} fallback={<LoadingList label="Finding neighbours" />}>
               <PeopleResults query={query} viewer={viewer} page={page} />
@@ -144,6 +162,86 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * People in other communities that take part, who said yes themselves. Only
+ * what they agreed to show; the database enforces both permissions,
+ * reciprocity, blocks and the sample/real split.
+ */
+async function ExternalResults({ query, viewer }: { query: string; viewer: Viewer }) {
+  const access = externalAccess(viewer);
+  const community = viewer.current?.name ?? "your community";
+
+  if (!access.canSearch) {
+    return (
+      <EmptyState icon={Globe2} title={`${community} doesn't take part yet`}>
+        <p>
+          Searching other communities works when your own community takes part too. A community admin can turn it on in
+          Community &rsaquo; About. Members still choose for themselves whether others can find them.
+        </p>
+      </EmptyState>
+    );
+  }
+
+  let search;
+  try {
+    search = await searchExternal(query);
+  } catch {
+    return (
+      <EmptyState icon={AlertTriangle} tone="danger" title="Search didn't work just now">
+        <p>Please try again in a moment.</p>
+      </EmptyState>
+    );
+  }
+
+  if (search.results.length === 0) {
+    return (
+      <EmptyState
+        icon={SearchX}
+        title={`Nobody elsewhere for “${query}” yet`}
+        action={<ButtonLink href="/ask">Ask your community</ButtonLink>}
+      >
+        <p>Only people who chose to be found by other communities appear here, so it may take time to fill up.</p>
+      </EmptyState>
+    );
+  }
+
+  const connections = await getConnectionStates(
+    viewer,
+    search.results.map((p) => p.id),
+  );
+  const total = search.results.length;
+
+  return (
+    <section aria-label="Across communities" className="flex flex-col gap-3">
+      <p className="text-sm text-ink-muted">
+        {total} {total === 1 ? "person" : "people"} in other communities for{" "}
+        <span className="font-semibold text-ink">&ldquo;{query}&rdquo;</span>. You see what they chose to show other
+        communities. If they accept your request, contact details follow only if they choose to share them.
+      </p>
+      {!access.canAsk && (
+        <p className="rounded-2xl bg-paper px-4 py-3 text-sm text-ink-muted">
+          To ask someone here to connect, you also need to let other communities find you.{" "}
+          <Link href="/me/edit" className="font-semibold text-primary-700 hover:underline">
+            Privacy settings
+          </Link>
+        </p>
+      )}
+      <ul className="flex flex-col gap-3">
+        {search.results.map((person) => (
+          <li key={person.id}>
+            <ExternalPersonCard
+              person={person}
+              connection={connections.get(person.id) ?? { kind: "none" }}
+              canAsk={access.canAsk}
+              isSample={viewer.isGuest}
+            />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

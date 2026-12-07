@@ -19,8 +19,19 @@ export function FilterLink({ href, active, children }: { href: string; active: b
   );
 }
 
-/** Horizontally scrolling row of filters on phones, wrapping on larger screens. */
-export function FilterRow({ label, children }: { label: string; children: ReactNode }) {
+/**
+ * Row of filters: scrolling sideways on phones (long lists like topics),
+ * wrapping on larger screens. With `wrap`, it wraps on phones too, so a few
+ * important choices (like Find's result types) are all visible at once.
+ */
+export function FilterRow({ label, children, wrap = false }: { label: string; children: ReactNode; wrap?: boolean }) {
+  if (wrap) {
+    return (
+      <nav aria-label={label}>
+        <ul className="flex flex-wrap gap-2">{children}</ul>
+      </nav>
+    );
+  }
   return (
     <nav aria-label={label} className="-mx-4 overflow-x-auto px-4 pb-1 md:mx-0 md:px-0">
       <ul className="flex w-max gap-2 md:w-auto md:flex-wrap">{children}</ul>

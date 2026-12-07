@@ -16,6 +16,8 @@ export type ViewerCommunity = {
   inviteCode: string;
   isSample: boolean;
   discoveryPolicy: "off" | "opted_in";
+  /** Whether the community's name may appear next to its members in other communities. */
+  allowNameExternal: boolean;
   role: "admin" | "member";
   discoverable: boolean;
 };
@@ -61,7 +63,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     supabase
       .from("memberships")
       .select(
-        "role, discoverable_externally, joined_at, communities(id, slug, name, description, locality, city, kind, invite_code, is_sample, discovery_policy)",
+        "role, discoverable_externally, joined_at, communities(id, slug, name, description, locality, city, kind, invite_code, is_sample, discovery_policy, allow_name_external)",
       )
       .eq("user_id", claims.sub)
       .order("joined_at"),
@@ -83,6 +85,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
             inviteCode: m.communities.invite_code,
             isSample: m.communities.is_sample,
             discoveryPolicy: m.communities.discovery_policy,
+            allowNameExternal: m.communities.allow_name_external,
             role: m.role,
             discoverable: m.discoverable_externally,
           },
