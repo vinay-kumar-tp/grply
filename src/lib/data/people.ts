@@ -143,6 +143,14 @@ export async function getPerson(id: string, viewer: Viewer) {
   return { person, sharedCommunities: shared, discoverable: profile.discoverable };
 }
 
+/** Which of these people can be found in people search (and so asked to connect). RLS applies. */
+export async function getDiscoverableIds(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const supabase = await createClient();
+  const { data } = await supabase.from("profiles").select("id, discoverable").in("id", ids);
+  return new Set((data ?? []).filter((p) => p.discoverable).map((p) => p.id));
+}
+
 /** The viewer's own offerings and private contact, for the editor. */
 export async function getOwnProfileDetails(viewer: Viewer) {
   const supabase = await createClient();

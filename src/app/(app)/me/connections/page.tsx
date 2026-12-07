@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
-import { AlertTriangle, ArrowLeft, Clock3, Handshake, Inbox, Info, Send, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Clock3, Handshake, Inbox, Info, Send, UserMinus, XCircle } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
-import { AnswerButtons, SimulateAnswer, SimulateIncoming, WithdrawButton } from "@/components/connections/request-actions";
+import {
+  AnswerButtons,
+  RemoveConnectionButton,
+  SimulateAnswer,
+  SimulateIncoming,
+  WithdrawButton,
+} from "@/components/connections/request-actions";
 import { SharedContact } from "@/components/connections/shared-contact";
 import { Avatar } from "@/components/ui/avatar";
 import { SampleBadge } from "@/components/ui/badge";
@@ -13,10 +19,11 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { FilterLink, FilterRow } from "@/components/ui/filter-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { LoadingList } from "@/components/ui/skeleton";
+import { COOLDOWN_DAYS } from "@/lib/connections/rules";
 import { getInbox, type ConnectionItem, type Inbox as InboxData } from "@/lib/data/connections";
 import { getOwnProfileDetails } from "@/lib/data/people";
 import { getViewer, type Viewer } from "@/lib/data/viewer";
-import { timeAgo } from "@/lib/format";
+import { shortDate, timeAgo } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Connections" };
 
@@ -84,7 +91,7 @@ async function Connections({ searchParams }: { searchParams: PageProps<"/me/conn
 
       {tab === "requests" && <Requests items={inbox.incoming} viewer={viewer} />}
       {tab === "sent" && <Sent items={inbox.sent} viewer={viewer} />}
-      {tab === "connected" && <Connected items={inbox.connected} viewer={viewer} />}
+      {tab === "connected" && <Connected items={inbox.connected} ended={inbox.ended} viewer={viewer} />}
     </div>
   );
 }
@@ -160,7 +167,15 @@ function Sent({ items, viewer }: { items: ConnectionItem[]; viewer: Viewer }) {
   );
 }
 
-async function Connected({ items, viewer }: { items: (ConnectionItem & { contact: InboxData["connected"][number]["contact"] })[]; viewer: Viewer }) {
+async function Connected({
+  items,
+  ended,
+  viewer,
+}: {
+  items: (ConnectionItem & { contact: InboxData["connected"][number]["contact"] })[];
+  ended: ConnectionItem[];
+  viewer: Viewer;
+}) {
   const { contact: own } = await getOwnProfileDetails(viewer);
   const sharing = Boolean(own?.shareWithConnections);
 
@@ -201,12 +216,53 @@ async function Connected({ items, viewer }: { items: (ConnectionItem & { contact
                   </StatusPill>
                 }
                 showTime={false}
-                actions={<SharedContact contact={item.contact} name={item.person.name} isSample={item.person.isSample} className="w-full" />}
+                actions={
+                  <>
+                    <SharedContact contact={item.contact} name={item.person.name} isSample={item.person.isSample} className="w-full" />
+                    <RemoveConnectionButton userId={item.person.id} name={item.person.name} />
+                  </>
+                }
               />
             </li>
           ))}
         </ul>
       )}
+
+      {ended.length > 0 && <Ended items={ended} />}
+    </section>
+  );
+}
+
+/** Connections removed in the last 30 days, so both people know where things stand. */
+function Ended({ items }: { items: ConnectionItem[] }) {
+  return (
+    <section aria-labelledby="ended" className="mt-3 flex flex-col gap-2">
+      <h2 id="ended" className="text-sm font-bold text-ink-muted">
+        Ended recently
+      </h2>
+      <ul className="flex flex-col gap-2">
+        {items.map((item) => {
+          const firstName = item.person.name.split(" ")[0];
+          const when = item.removedAt ?? item.createdAt;
+          const again = new Date(Date.parse(when) + COOLDOWN_DAYS * 24 * 3600 * 1000).toISOString();
+          return (
+            <li
+              key={item.requestId}
+              className="flex items-start gap-3 rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-ink-muted"
+            >
+              <UserMinus aria-hidden className="mt-0.5 size-4 shrink-0 text-ink-subtle" />
+              <span>
+                <Link href={`/p/${item.person.id}`} className="font-semibold text-ink hover:underline">
+                  {item.person.name}
+                </Link>
+                {item.removedByMe
+                  ? ` · You removed this connection ${timeAgo(when)}. You can send ${firstName} a new connection request, subject to the usual limits and eligibility.`
+                  : ` · ${firstName} ended this connection ${timeAgo(when)}. You can ask to connect again after ${shortDate(again)}.`}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -239,9 +295,11 @@ function ItemCard({
   showTime?: boolean;
 }) {
   const { person } = item;
-  const context = [item.communityName && `Via ${item.communityName}`, item.offeringLabel && `about ${item.offeringLabel}`]
-    .filter(Boolean)
-    .join(" · ");
+  const context = item.requestContext
+    ? null
+    : [item.communityName && `Via ${item.communityName}`, item.offeringLabel && `about ${item.offeringLabel}`]
+        .filter(Boolean)
+        .join(" · ");
 
   return (
     <article className="rounded-2xl border border-line bg-surface p-4">
@@ -266,7 +324,13 @@ function ItemCard({
           {person.headline && <p className="mt-0.5 text-sm text-ink-muted">{person.headline}</p>}
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-subtle">
             {status}
-            {context && <span>{context}</span>}
+            {item.requestContext ? (
+              <Link href={`/r/${item.requestContext.id}`} className="hover:text-ink hover:underline">
+                Related to &ldquo;{item.requestContext.title}&rdquo;
+              </Link>
+            ) : (
+              context && <span>{context}</span>
+            )}
             {showTime && <span>{timeAgo(item.createdAt)}</span>}
           </div>
         </div>

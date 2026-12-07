@@ -1,11 +1,11 @@
 "use client";
 
-import { CheckCircle2, Clock3, Handshake, Inbox, UserPlus, UserRoundCheck } from "lucide-react";
+import { CheckCircle2, Clock3, Handshake, Hourglass, Inbox, UserPlus, UserRoundCheck } from "lucide-react";
 import { useActionState, useEffect, useRef, useState } from "react";
 import { sendConnectionRequest, type SendState } from "@/app/actions/connections";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Field, Textarea } from "@/components/ui/field";
-import { cleanNote, NOTE_LIMIT, noteError } from "@/lib/connections/rules";
+import { cleanNote, NOTE_LIMIT, noteError, unavailableText } from "@/lib/connections/rules";
 import type { ConnectionState } from "@/lib/connections/rules";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +14,14 @@ type Props = {
   state: ConnectionState;
   /** The offering that led here, kept as context on the request. */
   offering?: { id: string; label: string } | null;
+  /** The request and reply that led here (verified again by the database). */
+  context?: { requestId: string; replyId: string; title: string } | null;
+  /** Override the visible label, e.g. "Connect with Chitra" on a reply. */
+  label?: string;
+  /** Quieter style where Connect sits beside other actions (reply cards). */
+  variant?: "primary" | "soft";
+  /** When a request can't be sent right now, say why (search cards); otherwise show nothing. */
+  explainUnavailable?: boolean;
   communityId?: string | null;
   size?: "sm" | "md";
   className?: string;
@@ -23,7 +31,18 @@ type Props = {
  * Connect, or where things stand: Requested, Answer their request, Connected.
  * Sending opens a small dialog for an optional note.
  */
-export function ConnectButton({ person, state, offering = null, communityId = null, size = "md", className }: Props) {
+export function ConnectButton({
+  person,
+  state,
+  offering = null,
+  context = null,
+  communityId = null,
+  size = "md",
+  className,
+  label = "Connect",
+  variant = "primary",
+  explainUnavailable = false,
+}: Props) {
   const firstName = person.name.split(" ")[0];
   const dialog = useRef<HTMLDialogElement>(null);
   // Once opened, the dialog stays mounted so its "Request sent" message
@@ -75,11 +94,20 @@ export function ConnectButton({ person, state, offering = null, communityId = nu
         Connected
       </span>
     );
+  } else if (explainUnavailable && (state.kind === "cooldown" || state.kind === "wait" || state.kind === "limited")) {
+    // No button the database would refuse; just when it becomes possible.
+    trigger = (
+      <p className={cn("inline-flex items-center gap-1.5 text-sm text-ink-muted", className)}>
+        <Hourglass aria-hidden className="size-4 shrink-0 text-ink-subtle" />
+        {unavailableText(state)}
+      </p>
+    );
   } else if (state.kind === "none") {
     trigger = (
       <Button
         type="button"
         size={size}
+        variant={variant}
         className={className}
         icon={<UserPlus aria-hidden className="size-4" />}
         onClick={() => {
@@ -88,7 +116,7 @@ export function ConnectButton({ person, state, offering = null, communityId = nu
         }}
         aria-label={`Connect with ${person.name}`}
       >
-        Connect
+        {label}
       </Button>
     );
   }
@@ -106,6 +134,7 @@ export function ConnectButton({ person, state, offering = null, communityId = nu
             person={person}
             firstName={firstName}
             offering={offering}
+            context={context}
             communityId={communityId}
             close={() => dialog.current?.close()}
           />
@@ -119,12 +148,14 @@ function ConnectForm({
   person,
   firstName,
   offering,
+  context,
   communityId,
   close,
 }: {
   person: { id: string; name: string };
   firstName: string;
   offering: { id: string; label: string } | null;
+  context: { requestId: string; replyId: string; title: string } | null;
   communityId: string | null;
   close: () => void;
 }) {
@@ -175,6 +206,12 @@ function ConnectForm({
       <input type="hidden" name="to" value={person.id} />
       <input type="hidden" name="name" value={person.name} />
       {offering && <input type="hidden" name="offering" value={offering.id} />}
+      {context && (
+        <>
+          <input type="hidden" name="request" value={context.requestId} />
+          <input type="hidden" name="reply" value={context.replyId} />
+        </>
+      )}
       {communityId && <input type="hidden" name="community" value={communityId} />}
 
       <div>
@@ -187,10 +224,17 @@ function ConnectForm({
         </p>
       </div>
 
-      {offering && (
+      {context ? (
         <p className="rounded-xl bg-paper px-3.5 py-2.5 text-sm text-ink-muted">
-          About <span className="font-semibold text-ink">{offering.label}</span>
+          Related to <span className="font-semibold text-ink">&ldquo;{context.title}&rdquo;</span>. {firstName} will see
+          which request it&apos;s about.
         </p>
+      ) : (
+        offering && (
+          <p className="rounded-xl bg-paper px-3.5 py-2.5 text-sm text-ink-muted">
+            About <span className="font-semibold text-ink">{offering.label}</span>
+          </p>
+        )
       )}
 
       <Field
@@ -208,7 +252,9 @@ function ConnectForm({
             maxLength={NOTE_LIMIT + 20}
             onChange={(e) => setNote(e.target.value)}
             placeholder={
-              offering
+              context
+                ? "e.g. Thanks for your reply! Could we talk about it?"
+                : offering
                 ? `e.g. I saw your ${offering.label.toLowerCase()} and wanted to ask about it.`
                 : "e.g. We're neighbours in B block and I'd love to say hello."
             }

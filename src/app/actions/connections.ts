@@ -37,6 +37,10 @@ export async function sendConnectionRequest(_prev: SendState, formData: FormData
     p_note: note || undefined,
     p_community: idFrom(formData, "community") ?? undefined,
     p_offering: idFrom(formData, "offering") ?? undefined,
+    // Checked in the database: the reply must belong to the request, which the
+    // sender must be able to see, and be by (or recommend) the person asked.
+    p_request: idFrom(formData, "request") ?? undefined,
+    p_reply: idFrom(formData, "reply") ?? undefined,
   });
   if (error) {
     const code = refusalFrom(error.message);
@@ -89,6 +93,14 @@ export async function blockMember(_prev: AnswerState, formData: FormData): Promi
   if (!id) return { status: "error", message: refusalMessage("not_found") };
   const supabase = await createClient();
   return runAnswer(() => supabase.rpc("block_member", { p_user: id }));
+}
+
+/** End an accepted connection without blocking. They can't ask you again for 30 days. */
+export async function removeConnection(_prev: AnswerState, formData: FormData): Promise<AnswerState> {
+  const id = idFrom(formData, "userId");
+  if (!id) return { status: "error", message: refusalMessage("not_connected") };
+  const supabase = await createClient();
+  return runAnswer(() => supabase.rpc("remove_connection", { p_user: id }));
 }
 
 export async function unblockMember(_prev: AnswerState, formData: FormData): Promise<AnswerState> {

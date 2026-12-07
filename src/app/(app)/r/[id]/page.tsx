@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CategoryLabel, categories } from "@/components/domain/category-icon";
+import { ConnectButton } from "@/components/connections/connect-button";
 import { ClearAskDraft } from "@/components/knowledge/clear-ask-draft";
 import { DeleteRequestButton } from "@/components/knowledge/delete-request";
 import { DeleteReplyButton, HelpfulButton, MarkSolutionButton, SolveControls } from "@/components/knowledge/reply-actions";
@@ -15,7 +16,8 @@ import { SampleBadge, StatusBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getCommunityMembers, getOwnProfileDetails } from "@/lib/data/people";
+import { getConnectionStates } from "@/lib/data/connections";
+import { getCommunityMembers, getDiscoverableIds, getOwnProfileDetails } from "@/lib/data/people";
 import { getRequest, previewRequest } from "@/lib/data/requests";
 import { getViewer } from "@/lib/data/viewer";
 import { DEMO_INVITE_CODE } from "@/lib/demo";
@@ -72,6 +74,40 @@ async function RequestView({
       ? await Promise.all([getCommunityMembers(community, viewer), getOwnProfileDetails(viewer)])
       : [[], null];
 
+  // Only the person who asked can connect from replies on their request: with
+  // a reply's author, or the GRPLY member it recommends (never an outside
+  // name). The database checks all of this again when a request is sent.
+  const connectable = viewer && community && isOwner
+    ? [...new Set(request.replies.flatMap((r) => [r.author?.id, r.recommendedMember?.id]))].filter(
+        (id): id is string => Boolean(id) && id !== viewer.id,
+      )
+    : [];
+  const [states, discoverable] = await Promise.all([
+    viewer ? getConnectionStates(viewer, connectable) : new Map(),
+    getDiscoverableIds(connectable),
+  ]);
+
+  function connectFor(person: { id: string; name: string } | null, reply: { id: string }) {
+    if (!isOwner || !viewer || !community || !person || person.id === viewer.id) return null;
+    const state = states.get(person.id) ?? { kind: "none" as const };
+    // Only what the database would accept: a new request to someone who can be
+    // asked, or the existing request between you. Nothing when connected,
+    // blocked, waiting out a removal or decline, or over today's limit.
+    if (state.kind !== "none" && state.kind !== "requested" && state.kind !== "incoming") return null;
+    if (state.kind === "none" && !discoverable.has(person.id)) return null;
+    return (
+      <ConnectButton
+        key={`connect-${person.id}`}
+        person={person}
+        state={state}
+        size="sm"
+        variant="soft"
+        label={`Connect with ${person.name.split(" ")[0]}`}
+        context={{ requestId: request!.id, replyId: reply.id, title: request!.title }}
+      />
+    );
+  }
+
   // What the viewer may do on each reply. The database enforces the same rules.
   function replyActions(reply: NonNullable<typeof request>["replies"][number]) {
     if (!viewer || !community) return undefined;
@@ -93,6 +129,8 @@ async function RequestView({
       );
     }
     if (mineReply && reply.id !== request!.solvedReplyId) parts.push(<DeleteReplyButton key="remove" replyId={reply.id} />);
+    const connect = !mineReply && reply.author ? connectFor(reply.author, reply) : null;
+    if (connect) parts.push(connect);
     return parts.length ? parts : undefined;
   }
 
@@ -220,6 +258,7 @@ async function RequestView({
                 showSampleBadge={sampleBy(reply.author?.id)}
                 postedAgo={timeAgo(reply.createdAt)}
                 actions={replyActions(reply)}
+                recommendedAction={reply.recommendedMember ? connectFor(reply.recommendedMember, reply) : null}
               />
             ))}
           </div>

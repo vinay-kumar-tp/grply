@@ -1,10 +1,11 @@
 "use client";
 
-import { Ban, Check, FlaskConical, Sparkles, Undo2, UserX, X } from "lucide-react";
+import { Ban, Check, FlaskConical, Sparkles, Undo2, UserMinus, UserX, X } from "lucide-react";
 import { useActionState } from "react";
 import {
   answerConnectionRequest,
   blockMember,
+  removeConnection,
   simulateIncomingRequest,
   simulateSampleAnswer,
   unblockMember,
@@ -82,6 +83,34 @@ export function WithdrawButton({ requestId, name }: { requestId: string; name: s
       cancelLabel="Keep it"
       action={withdrawConnectionRequest}
       fields={{ requestId }}
+    />
+  );
+}
+
+/** End a connection without blocking (confirmed). Quieter than Block on purpose. */
+export function RemoveConnectionButton({ userId, name }: { userId: string; name: string }) {
+  return (
+    <ConfirmDialog
+      triggerLabel="Remove connection"
+      triggerIcon={<UserMinus aria-hidden className="size-4" />}
+      icon={UserMinus}
+      tone="neutral"
+      title={`Remove your connection with ${first(name)}?`}
+      body={
+        <ul className="list-disc space-y-1 pl-5">
+          <li>You&apos;ll stop seeing each other&apos;s shared contact details.</li>
+          <li>
+            {first(name)} can&apos;t ask to connect with you again for 30 days. You can send {first(name)} a new
+            connection request, subject to the usual limits and eligibility.
+          </li>
+          <li>This doesn&apos;t block {first(name)}. To block, use Block on their profile.</li>
+        </ul>
+      }
+      confirmLabel="Remove"
+      pendingLabel="Removing"
+      cancelLabel="Keep connection"
+      action={removeConnection}
+      fields={{ userId }}
     />
   );
 }

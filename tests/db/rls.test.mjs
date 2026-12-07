@@ -384,7 +384,7 @@ test('policy helpers are not exposed as public API functions', async () => {
     [
       'block_member', 'connection_contacts', 'demo_sample_connection_request', 'demo_sample_connection_response',
       'demo_sample_helpful', 'demo_sample_reply', 'helped_neighbours', 'join_community', 'preview_community',
-      'preview_request', 'respond_connection_request', 'search_external_people', 'search_knowledge', 'search_people',
+      'preview_request', 'remove_connection', 'respond_connection_request', 'search_external_people', 'search_knowledge', 'search_people',
       'send_connection_request', 'unblock_member', 'withdraw_connection_request',
     ],
     'only the intended RPCs live in the API-exposed schema',

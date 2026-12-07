@@ -59,14 +59,14 @@ isOneToOne: false
                   ]
                 },"connection_requests": {
                   Row: {
-                    "context_community_id": string | null,"context_offering_id": string | null,"created_at": string,"from_user": string,"id": string,"is_simulated": boolean,"note": string | null,"responded_at": string | null,"status": Database["public"]['Enums']["connection_status"],"to_user": string
+                    "context_community_id": string | null,"context_offering_id": string | null,"context_reply_id": string | null,"context_request_id": string | null,"created_at": string,"from_user": string,"id": string,"is_simulated": boolean,"note": string | null,"removed_at": string | null,"removed_by": string | null,"responded_at": string | null,"status": Database["public"]['Enums']["connection_status"],"to_user": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "context_community_id"?: string | null,"context_offering_id"?: string | null,"created_at"?: string,"from_user": string,"id"?: string,"is_simulated"?: boolean,"note"?: string | null,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["connection_status"],"to_user": string
+                    "context_community_id"?: string | null,"context_offering_id"?: string | null,"context_reply_id"?: string | null,"context_request_id"?: string | null,"created_at"?: string,"from_user": string,"id"?: string,"is_simulated"?: boolean,"note"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["connection_status"],"to_user": string
                   }
                   Update: {
-                    "context_community_id"?: string | null,"context_offering_id"?: string | null,"created_at"?: string,"from_user"?: string,"id"?: string,"is_simulated"?: boolean,"note"?: string | null,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["connection_status"],"to_user"?: string
+                    "context_community_id"?: string | null,"context_offering_id"?: string | null,"context_reply_id"?: string | null,"context_request_id"?: string | null,"created_at"?: string,"from_user"?: string,"id"?: string,"is_simulated"?: boolean,"note"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"responded_at"?: string | null,"status"?: Database["public"]['Enums']["connection_status"],"to_user"?: string
                   }
                   Relationships: [
                     {
@@ -82,8 +82,26 @@ isOneToOne: false
       referencedRelation: "offerings"
       referencedColumns: ["id"]
     },{
+      foreignKeyName: "connection_requests_context_reply_id_fkey"
+      columns: ["context_reply_id"]
+isOneToOne: false
+      referencedRelation: "replies"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "connection_requests_context_request_id_fkey"
+      columns: ["context_request_id"]
+isOneToOne: false
+      referencedRelation: "requests"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "connection_requests_from_user_fkey"
       columns: ["from_user"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "connection_requests_removed_by_fkey"
+      columns: ["removed_by"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -377,6 +395,9 @@ isOneToOne: false
               "category_slug": string,"community_name": string,"is_sample": boolean
             }[]
                            },
+"remove_connection":
+{ Args: { "p_user": string }; Returns: Database["public"]['Enums']["connection_status"]
+                           },
 "respond_connection_request":
 { Args: { "p_accept": boolean,"p_request": string }; Returns: Database["public"]['Enums']["connection_status"]
                            },
@@ -396,7 +417,7 @@ isOneToOne: false
             }[]
                            },
 "send_connection_request":
-{ Args: { "p_community"?: string,"p_note"?: string,"p_offering"?: string,"p_to": string }; Returns: {
+{ Args: { "p_community"?: string,"p_note"?: string,"p_offering"?: string,"p_reply"?: string,"p_request"?: string,"p_to": string }; Returns: {
               "outcome": string,"request_id": string
             }[]
                            },
@@ -408,7 +429,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "connection_status": "pending"|"accepted"|"declined"|"withdrawn","contact_method": "whatsapp"|"phone"|"email","discovery_policy": "off"|"opted_in","membership_role": "admin"|"member","offering_kind": "skill"|"service"|"product"|"interest","offering_visibility": "community"|"external"|"hidden","reply_kind": "answer"|"recommend"|"offer","request_status": "open"|"solved"
+            "connection_status": "pending"|"accepted"|"declined"|"withdrawn"|"removed","contact_method": "whatsapp"|"phone"|"email","discovery_policy": "off"|"opted_in","membership_role": "admin"|"member","offering_kind": "skill"|"service"|"product"|"interest","offering_visibility": "community"|"external"|"hidden","reply_kind": "answer"|"recommend"|"offer","request_status": "open"|"solved"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -528,7 +549,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "connection_status": ["pending", "accepted", "declined", "withdrawn"],"contact_method": ["whatsapp", "phone", "email"],"discovery_policy": ["off", "opted_in"],"membership_role": ["admin", "member"],"offering_kind": ["skill", "service", "product", "interest"],"offering_visibility": ["community", "external", "hidden"],"reply_kind": ["answer", "recommend", "offer"],"request_status": ["open", "solved"]
+            "connection_status": ["pending", "accepted", "declined", "withdrawn", "removed"],"contact_method": ["whatsapp", "phone", "email"],"discovery_policy": ["off", "opted_in"],"membership_role": ["admin", "member"],"offering_kind": ["skill", "service", "product", "interest"],"offering_visibility": ["community", "external", "hidden"],"reply_kind": ["answer", "recommend", "offer"],"request_status": ["open", "solved"]
           }
         }
 } as const

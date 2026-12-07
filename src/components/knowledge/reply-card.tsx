@@ -26,6 +26,7 @@ export function ReplyCard({
   showSampleBadge,
   postedAgo,
   actions,
+  recommendedAction,
 }: {
   reply: RequestReply;
   isSolution: boolean;
@@ -34,6 +35,8 @@ export function ReplyCard({
   postedAgo: string;
   /** Helpful, solve and remove controls, when the viewer may use them. */
   actions?: ReactNode;
+  /** Connect with the GRPLY member this reply recommends, when eligible. */
+  recommendedAction?: ReactNode;
 }) {
   const author = reply.author;
   const badge = reply.kind === "answer" ? null : kindBadges[reply.kind];
@@ -136,18 +139,18 @@ export function ReplyCard({
       )}
 
       {reply.recommendedMember && (
-        <Link
-          href={`/p/${reply.recommendedMember.id}`}
-          className="mt-3 flex items-center gap-3 rounded-xl bg-paper px-4 py-3 text-sm hover:bg-sunken"
-        >
-          <Avatar name={reply.recommendedMember.name} size="sm" />
-          <span className="min-w-0">
-            <span className="block font-semibold text-ink">{reply.recommendedMember.name}</span>
-            {reply.recommendedMember.headline && (
-              <span className="block truncate text-ink-muted">{reply.recommendedMember.headline}</span>
-            )}
-          </span>
-        </Link>
+        <div className="mt-3 flex flex-col gap-3 rounded-xl bg-paper px-4 py-3 text-sm sm:flex-row sm:items-center">
+          <Link href={`/p/${reply.recommendedMember.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg hover:opacity-80">
+            <Avatar name={reply.recommendedMember.name} size="sm" />
+            <span className="min-w-0">
+              <span className="block font-semibold text-ink">{reply.recommendedMember.name}</span>
+              {reply.recommendedMember.headline && (
+                <span className="block truncate text-ink-muted">{reply.recommendedMember.headline}</span>
+              )}
+            </span>
+          </Link>
+          {recommendedAction && <div className="shrink-0">{recommendedAction}</div>}
+        </div>
       )}
 
       {helped && (

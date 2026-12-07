@@ -34,3 +34,48 @@ test('contact links: WhatsApp, phone and email, Indian numbers get +91', () => {
   assert.equal(contactLink('email', 'not an email'), null)
   assert.equal(contactLink('whatsapp', 'call me'), null)
 })
+
+test('next request allowed: declines wait 30 days; three requests per 30 days; otherwise free', async () => {
+  const { nextRequestAllowed } = await import('../../src/lib/connections/rules.ts')
+  const now = Date.parse('2026-12-07T12:00:00Z')
+  const day = 24 * 3600 * 1000
+  const iso = (t) => new Date(t).toISOString()
+  assert.equal(nextRequestAllowed([], now), null)
+  assert.equal(nextRequestAllowed([{ status: 'withdrawn', createdAt: iso(now - 2 * day), respondedAt: iso(now - day) }], now), null)
+  // Declined 10 days ago: wait until 30 days after the decline.
+  assert.equal(nextRequestAllowed([{ status: 'declined', createdAt: iso(now - 11 * day), respondedAt: iso(now - 10 * day) }], now), iso(now + 20 * day))
+  // Declined 31 days ago: free.
+  assert.equal(nextRequestAllowed([{ status: 'declined', createdAt: iso(now - 32 * day), respondedAt: iso(now - 31 * day) }], now), null)
+  // Three requests in the window (oldest 25 days ago): wait until it is 30 days old.
+  const three = [25, 10, 1].map((d) => ({ status: 'withdrawn', createdAt: iso(now - d * day), respondedAt: null }))
+  assert.equal(nextRequestAllowed(three, now), iso(now + 5 * day))
+  // Four: the two oldest must age out, so the second-oldest decides.
+  const four = [28, 20, 10, 1].map((d) => ({ status: 'withdrawn', createdAt: iso(now - d * day), respondedAt: null }))
+  assert.equal(nextRequestAllowed(four, now), iso(now + 10 * day))
+})
+
+test('"Why connect?" only when a request can be sent now, or when they asked you', async () => {
+  const { invitesConnection } = await import('../../src/lib/connections/rules.ts')
+  assert.equal(invitesConnection({ kind: 'none' }, true), true)
+  assert.equal(invitesConnection({ kind: 'none' }, false), false, 'hidden from people search')
+  assert.equal(invitesConnection({ kind: 'incoming', requestId: 'x' }, false), true, 'they asked: you can answer')
+  for (const state of [
+    { kind: 'requested', requestId: 'x' },
+    { kind: 'connected', requestId: 'x', since: '' },
+    { kind: 'cooldown', until: '' },
+    { kind: 'wait', until: '' },
+    { kind: 'limited' },
+    { kind: 'blocked' },
+  ]) {
+    assert.equal(invitesConnection(state, true), false, state.kind)
+  }
+})
+
+test('unavailable explanations: a date when the database has one, otherwise "try again later"; never a block', async () => {
+  const { unavailableText } = await import('../../src/lib/connections/rules.ts')
+  assert.equal(unavailableText({ kind: 'wait', until: '2027-01-06T10:00:00Z' }), 'You can request a connection after 6 Jan 2027.')
+  assert.equal(unavailableText({ kind: 'cooldown', until: '2027-01-06T10:00:00Z' }), 'You can request a connection after 6 Jan 2027.')
+  assert.equal(unavailableText({ kind: 'limited' }), 'Connection requests are temporarily unavailable. Try again later.')
+  assert.equal(unavailableText({ kind: 'blocked' }), '', 'a block is never explained')
+  assert.equal(unavailableText({ kind: 'none' }), '')
+})

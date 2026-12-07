@@ -86,6 +86,7 @@ export function PersonResultCard({
               offering={person.offering?.id ? { id: person.offering.id, label: person.offering.label } : null}
               communityId={communityId ?? null}
               size="sm"
+              explainUnavailable
             />
           </div>
         )}

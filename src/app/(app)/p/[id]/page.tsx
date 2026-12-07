@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
-import { ArrowLeft, Ban } from "lucide-react";
+import { ArrowLeft, Ban, Lightbulb } from "lucide-react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
 import { SignedOut } from "@/components/community/no-community";
 import { ConnectButton } from "@/components/connections/connect-button";
-import { BlockButton } from "@/components/connections/request-actions";
+import { BlockButton, RemoveConnectionButton } from "@/components/connections/request-actions";
 import { SharedContact } from "@/components/connections/shared-contact";
 import { ProfileView } from "@/components/people/profile-view";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getConnectionState, getSharedContact } from "@/lib/data/connections";
+import { invitesConnection, unavailableText } from "@/lib/connections/rules";
+import { getConnectionState, getSharedContact, getWhyConnect } from "@/lib/data/connections";
 import { getOwnProfileDetails, getPerson } from "@/lib/data/people";
 import { getHelpedCount } from "@/lib/data/requests";
 import { getViewer } from "@/lib/data/viewer";
+import { shortDate } from "@/lib/format";
 import { sharedContext } from "@/lib/people/context";
 
 export const metadata: Metadata = { title: "Profile" };
@@ -54,8 +56,14 @@ async function Person({ params }: { params: PageProps<"/p/[id]">["params"] }) {
   if (!result) notFound();
 
   const { person, sharedCommunities, discoverable } = result;
+  const connected = connection.kind === "connected";
   // Contact only through connection_contacts(), which re-checks the connection.
-  const contact = connection.kind === "connected" && !person.isSample ? await getSharedContact(id) : null;
+  // "Why connect?" only when a request can be sent now (state from the
+  // viewer's own rows; the database still decides) or they asked you.
+  const [contact, reasons] = await Promise.all([
+    connected && !person.isSample ? getSharedContact(id) : null,
+    invitesConnection(connection, discoverable) ? getWhyConnect(viewer, person) : [],
+  ]);
   const context = sharedContext({
     sharedCommunities: sharedCommunities.map((c) => c.name),
     viewerInterests: mine.offerings.filter((o) => o.kind === "interest").map((o) => o.label),
@@ -73,6 +81,12 @@ async function Person({ params }: { params: PageProps<"/p/[id]">["params"] }) {
     requested: `Waiting for ${firstName} to answer your request.`,
     incoming: `${firstName} asked to connect with you.`,
     connected: `You and ${firstName} are connected.`,
+    cooldown:
+      connection.kind === "cooldown"
+        ? `${firstName} ended your connection. You can ask to connect again after ${shortDate(connection.until)}.`
+        : "",
+    wait: unavailableText(connection),
+    limited: unavailableText(connection),
     blocked: "",
   }[connection.kind];
 
@@ -92,6 +106,24 @@ async function Person({ params }: { params: PageProps<"/p/[id]">["params"] }) {
             </p>
           ) : (
             <div className="flex flex-col gap-3">
+              {reasons.length > 0 && (
+                <section aria-labelledby="why-connect" className="rounded-2xl bg-surface px-4 py-3">
+                  <h2 id="why-connect" className="flex items-center gap-1.5 text-sm font-bold text-ink">
+                    <Lightbulb aria-hidden className="size-4 text-marigold-600" />
+                    Why connect?
+                  </h2>
+                  <ul className="mt-2 flex flex-col gap-1.5 text-sm text-ink-muted">
+                    {reasons.map((reason) => (
+                      <li key={reason.requestId}>
+                        <Link href={`/r/${reason.requestId}`} className="hover:text-ink hover:underline">
+                          {reason.text}
+                        </Link>
+                        {reason.simulated && <span className="ml-1.5 text-xs text-marigold-800">(simulated demo reply)</span>}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 {(discoverable || connection.kind !== "none") && (
                   <ConnectButton
@@ -109,7 +141,8 @@ async function Person({ params }: { params: PageProps<"/p/[id]">["params"] }) {
           )
         }
       />
-      <div className="mt-4 flex justify-center">
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {connected && <RemoveConnectionButton userId={person.id} name={person.name} />}
         <BlockButton userId={person.id} name={person.name} blocked={connection.kind === "blocked"} />
       </div>
     </>

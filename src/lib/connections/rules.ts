@@ -5,6 +5,7 @@
  * plain language. Dependency-free so node tests can import it.
  */
 import { hasContactInfo } from "../requests/contact.ts";
+import { shortDate } from "../format.ts";
 
 export const NOTE_LIMIT = 280;
 
@@ -14,7 +15,61 @@ export type ConnectionState =
   | { kind: "requested"; requestId: string }
   | { kind: "incoming"; requestId: string }
   | { kind: "connected"; requestId: string; since: string }
+  /** They removed the connection recently: you can ask again after `until`. */
+  | { kind: "cooldown"; until: string }
+  /** They declined recently, or you've asked them often: you can ask again after `until`. */
+  | { kind: "wait"; until: string }
+  /** You've sent a lot of requests today: try again later (no exact time shown). */
+  | { kind: "limited" }
   | { kind: "blocked" };
+
+/** How long someone who was removed (or declined) waits before asking again. */
+export const COOLDOWN_DAYS = 30;
+/** Mirrors send_connection_request: requests to one person per 30 days, and new requests per day. */
+export const PAIR_LIMIT = 3;
+export const DAILY_LIMIT = 20;
+
+const DAY_MS = 24 * 3600 * 1000;
+
+export type SentRequest = { status: string; createdAt: string; respondedAt: string | null };
+
+/**
+ * When the viewer may next ask one person, from requests the viewer sent them
+ * (their own rows, so nothing about the other person is revealed). Mirrors
+ * the database: no new request for 30 days after a decline, and at most
+ * PAIR_LIMIT requests in any 30 days. Null when nothing is in the way.
+ */
+export function nextRequestAllowed(sent: SentRequest[], now = Date.now()): string | null {
+  const windowStart = now - COOLDOWN_DAYS * DAY_MS;
+  let until = 0;
+  for (const r of sent) {
+    const answered = r.respondedAt ? Date.parse(r.respondedAt) : NaN;
+    if (r.status === "declined" && answered > windowStart) until = Math.max(until, answered + COOLDOWN_DAYS * DAY_MS);
+  }
+  const recent = sent
+    .map((r) => Date.parse(r.createdAt))
+    .filter((t) => t > windowStart)
+    .sort((a, b) => a - b);
+  // Fewer than PAIR_LIMIT may remain in the window: wait for the oldest extra ones to age out.
+  if (recent.length >= PAIR_LIMIT) until = Math.max(until, recent[recent.length - PAIR_LIMIT] + COOLDOWN_DAYS * DAY_MS);
+  return until > now ? new Date(until).toISOString() : null;
+}
+
+/** Plain explanation for a request that can't be sent right now. Never mentions blocks. */
+export function unavailableText(state: ConnectionState): string {
+  if (state.kind === "cooldown" || state.kind === "wait") return `You can request a connection after ${shortDate(state.until)}.`;
+  if (state.kind === "limited") return "Connection requests are temporarily unavailable. Try again later.";
+  return "";
+}
+
+/**
+ * Whether "Why connect?" belongs on a profile: only when the viewer can send
+ * a request right now (a discoverable person with nothing between them), or
+ * when the other person has asked and the viewer can answer.
+ */
+export function invitesConnection(state: ConnectionState, discoverable: boolean): boolean {
+  return state.kind === "incoming" || (state.kind === "none" && discoverable);
+}
 
 export function cleanNote(raw: string): string {
   return raw.replace(/\r\n/g, "\n").trim();
@@ -39,6 +94,8 @@ export const REFUSALS = [
   "daily_limit",
   "not_found",
   "not_pending",
+  "not_connected",
+  "bad_context",
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -71,6 +128,10 @@ export function refusalMessage(code: Refusal | null, name = "this member"): stri
       return "This request isn't available any more.";
     case "not_pending":
       return "This request has already been answered or withdrawn.";
+    case "not_connected":
+      return "You're not connected any more.";
+    case "bad_context":
+      return "You can't connect from this reply. Try from their profile instead.";
     default:
       return "Something went wrong. Please try again.";
   }
