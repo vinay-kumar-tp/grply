@@ -6,13 +6,14 @@ import { cn } from "@/lib/utils";
 
 const tabs = [
   { key: "requests", label: "Requests", href: "/community" },
+  { key: "pulse", label: "Pulse", href: "/community/pulse" },
   { key: "members", label: "Members", href: "/community/members" },
   { key: "about", label: "About", href: "/community/about" },
 ] as const;
 
 export type CommunityTab = (typeof tabs)[number]["key"];
 
-/** Community name, quick facts and the Requests · Members · About tabs. */
+/** Community name, quick facts and the Requests · Pulse · Members · About tabs. */
 export function CommunityTop({
   community,
   memberCount,

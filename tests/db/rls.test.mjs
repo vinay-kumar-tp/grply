@@ -396,7 +396,7 @@ test('policy helpers are not exposed as public API functions', async () => {
   assert.deepEqual(
     exposed.map((r) => r.proname),
     [
-      'block_member', 'connection_contacts', 'connection_people', 'demo_sample_connection_request', 'demo_sample_connection_response',
+      'block_member', 'connection_contacts', 'connection_people', 'demand_pulse', 'demo_sample_connection_request', 'demo_sample_connection_response',
       'demo_sample_helpful', 'demo_sample_reply', 'helped_neighbours', 'join_community', 'preview_community',
       'preview_request', 'remove_connection', 'respond_connection_request', 'search_knowledge', 'search_people', 'search_people_external',
       'send_connection_request', 'unblock_member', 'withdraw_connection_request',

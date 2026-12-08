@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { Globe2, Lock } from "lucide-react";
+import Link from "next/link";
 import QRCode from "qrcode";
 import { Suspense } from "react";
 import { CommunityTop } from "@/components/community/community-top";
 import { DiscoverySettings } from "@/components/community/discovery-settings";
 import { InviteCard } from "@/components/community/invite-card";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
-import { ComingNext } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { countMembers } from "@/lib/data/people";
 import { getViewer } from "@/lib/data/viewer";
@@ -86,7 +86,11 @@ async function About() {
                 : "Discovery beyond this community is off. Nobody outside can find members."}
             </li>
           </ul>
-          <ComingNext>What the community needs most (Demand Pulse) arrives in Phase 4</ComingNext>
+          <p className="mt-4 text-sm">
+            <Link href="/community/pulse" className="font-semibold text-primary-700 hover:underline">
+              See what neighbours ask for most in the Demand Pulse
+            </Link>
+          </p>
         </section>
       </div>
     </>

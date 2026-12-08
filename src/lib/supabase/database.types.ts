@@ -372,6 +372,11 @@ isOneToOne: false
               "avatar_url": string,"display_name": string,"user_id": string
             }[]
                            },
+"demand_pulse":
+{ Args: { "p_community": string,"p_days": number }; Returns: {
+              "band": string,"category_label": string,"category_slug": string,"rank": number,"section": string
+            }[]
+                           },
 "demo_sample_connection_request":
 { Args: Record<PropertyKey, never>; Returns: string
                            },

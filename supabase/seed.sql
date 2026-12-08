@@ -246,7 +246,34 @@ from (values
    interval '2 days'),
   (15, 8, 'other', 'How do I book the clubhouse for a birthday party?',
    'Planning my son''s 6th birthday on a Saturday evening. Who do I ask, and is there a fee?',
-   interval '40 days')
+   interval '40 days'),
+  -- Phase 4B: more open sample requests, so the sample community's Demand
+  -- Pulse has topics that pass the five-different-neighbours threshold.
+  -- Sample data only; real communities are never seeded.
+  (16, 4, 'home-repair', 'Carpenter to fix a sagging wardrobe door?',
+   'The hinge has pulled out of the wardrobe in the kids'' room. Looking for someone who can fix it properly, not just tighten the screws.',
+   interval '15 days'),
+  (17, 5, 'home-repair', 'Damp patch spreading on the bedroom wall',
+   'After the rains a damp patch appeared near the window and keeps growing. Does it need waterproofing from outside?',
+   interval '40 days'),
+  (18, 6, 'home-repair', 'Balcony door grille has come loose',
+   'One side of the grille is rattling. Who did welding or grille work in the society recently?',
+   interval '75 days'),
+  (19, 8, 'home-repair', 'Kitchen sink trap is leaking under the counter',
+   'There is a slow leak under the sink and the cabinet base is getting soaked. Need someone this week if possible.',
+   interval '9 days'),
+  (20, 10, 'home-repair', 'Ceiling fan wobbles and makes a ticking noise',
+   'The hall fan wobbles at high speed and ticks. Is it the blades or the mounting?',
+   interval '25 days'),
+  (21, 2, 'tutors', 'Veena lessons for a 9-year-old?',
+   'My niece is staying with us for a year and wants to learn veena. Weekends work best.',
+   interval '10 days'),
+  (22, 8, 'tutors', 'Chemistry help for Class 11 before unit tests',
+   'Organic chemistry is the problem. One or two sessions a week until the exams would be great.',
+   interval '22 days'),
+  (23, 11, 'tutors', 'Abacus or mental arithmetic coaching nearby?',
+   'Looking for a small group class for a 7-year-old, ideally walking distance from the society.',
+   interval '45 days')
 ) as t(n, author, category, title, body, age)
 on conflict (id) do nothing;
 
