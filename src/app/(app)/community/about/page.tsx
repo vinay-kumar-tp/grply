@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Globe2, Lock } from "lucide-react";
+import { ChevronRight, Flag, Globe2, Lock, Megaphone } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Suspense } from "react";
@@ -8,6 +8,7 @@ import { DiscoverySettings } from "@/components/community/discovery-settings";
 import { InviteCard } from "@/components/community/invite-card";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
 import { Skeleton } from "@/components/ui/skeleton";
+import { countOpenReported } from "@/lib/data/moderation";
 import { countMembers } from "@/lib/data/people";
 import { getViewer } from "@/lib/data/viewer";
 
@@ -34,7 +35,11 @@ async function About() {
   if (!viewer.current) return <NoCommunity />;
 
   const community = viewer.current;
-  const memberCount = await countMembers(community.id);
+  const isRealAdmin = community.role === "admin" && !community.isSample;
+  const [memberCount, openReports] = await Promise.all([
+    countMembers(community.id),
+    isRealAdmin ? countOpenReported(community.id) : Promise.resolve(0),
+  ]);
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
   const inviteUrl = `${site}/j/${community.inviteCode}`;
   const qrSvg = await QRCode.toString(inviteUrl, { type: "svg", margin: 1, color: { dark: "#1b1a17", light: "#ffffff" } });
@@ -59,6 +64,44 @@ async function About() {
           qrSvg={qrSvg}
           isSample={community.isSample}
         />
+
+        {isRealAdmin && (
+          <Link
+            href="/community/reports"
+            className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-5 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-soft sm:p-6"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-600">
+              <Flag aria-hidden className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold">Reports</span>
+              <span className="block text-sm text-ink-muted">
+                {openReports > 0
+                  ? `${openReports} ${openReports === 1 ? "thing needs" : "things need"} a look. Admins only.`
+                  : "Nothing reported right now. Admins only."}
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-subtle" />
+          </Link>
+        )}
+
+        {community.role === "admin" && (
+          <Link
+            href="/community/promotions"
+            className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-5 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-soft sm:p-6"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-600">
+              <Megaphone aria-hidden className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold">Business promotions</span>
+              <span className="block text-sm text-ink-muted">
+                Review and approve promotions submitted to {community.name}. Admins only.
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-subtle" />
+          </Link>
+        )}
 
         {community.role === "admin" && (
           <DiscoverySettings

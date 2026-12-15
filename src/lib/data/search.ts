@@ -87,6 +87,7 @@ export async function withBestReplies(results: KnowledgeResult[]): Promise<Knowl
     supabase
       .from("replies")
       .select("id, request_id, body, author:profiles!replies_author_id_fkey(display_name)")
+      .eq("is_hidden", false)
       .in("request_id", missing)
       .order("created_at"),
   ]);

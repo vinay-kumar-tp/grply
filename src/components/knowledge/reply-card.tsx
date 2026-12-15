@@ -50,6 +50,11 @@ export function ReplyCard({
         isSolution ? "border-marigold-300 ring-1 ring-marigold-200" : "border-line",
       )}
     >
+      {reply.isHidden && (
+        <p className="mb-3 rounded-xl bg-sunken px-3 py-2 text-xs font-semibold text-ink-muted">
+          Hidden by a community admin. Only you can see this reply.
+        </p>
+      )}
       {isSolution && (
         <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-marigold-100 px-2.5 py-1 text-xs font-bold text-marigold-800">
           <CheckCircle2 aria-hidden className="size-3.5" />

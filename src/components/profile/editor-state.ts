@@ -14,6 +14,7 @@ export function toPayload(state: EditorState): ProfilePayload {
     discoverable: state.discoverable,
     searchable: state.searchable,
     shareContact: state.shareContact,
+    promotionsEnabled: state.promotionsEnabled ?? true,
     contact: state.contactValue.trim() ? { method: state.contactMethod, value: state.contactValue } : null,
   };
 }

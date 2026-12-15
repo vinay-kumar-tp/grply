@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getOwnProfileDetails } from "@/lib/data/people";
+import { getMemberPromotionPreference } from "@/lib/data/promotions";
 import { getViewer } from "@/lib/data/viewer";
 import { ProfileEditForm } from "./profile-edit-form";
 
@@ -25,7 +26,10 @@ async function Editor() {
   if (!viewer) redirect("/sign-in?next=/me/edit");
   if (!viewer.current) redirect("/community");
 
-  const details = await getOwnProfileDetails(viewer);
+  const [details, promotionsEnabled] = await Promise.all([
+    getOwnProfileDetails(viewer),
+    getMemberPromotionPreference(viewer.id),
+  ]);
 
   return (
     <ProfileEditForm
@@ -46,6 +50,7 @@ async function Editor() {
         discoverable: viewer.current.discoverable,
         searchable: viewer.profile.discoverable,
         shareContact: details.contact?.shareWithConnections ?? false,
+        promotionsEnabled,
         contact: null,
         contactMethod: details.contact?.method ?? "whatsapp",
         contactValue: details.contact?.value ?? "",

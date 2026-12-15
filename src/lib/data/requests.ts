@@ -41,6 +41,9 @@ export async function getFeed(
        replies:replies!replies_request_id_fkey(id, author_id, author:profiles!replies_author_id_fkey(display_name), helpful_votes(count))`,
     )
     .eq("community_id", community.id)
+    // Hidden by a community admin: out of the feed for everyone, author and admins included.
+    .eq("is_hidden", false)
+    .eq("replies.is_hidden", false)
     .order("created_at", { ascending: false })
     .limit(limit);
   if (status) query = query.eq("status", status);
@@ -70,7 +73,7 @@ export async function getFeed(
 /** Categories that actually have requests in this community, for the filter row. */
 export async function getFeedCategories(community: ViewerCommunity): Promise<CategorySlug[]> {
   const supabase = await createClient();
-  const { data } = await supabase.from("requests").select("category_slug").eq("community_id", community.id);
+  const { data } = await supabase.from("requests").select("category_slug").eq("community_id", community.id).eq("is_hidden", false);
   const counts = new Map<CategorySlug, number>();
   for (const row of data ?? []) {
     const slug = asCategory(row.category_slug);
@@ -88,6 +91,7 @@ export type RequestReply = {
   createdAt: string;
   editedAt: string | null;
   isSimulated: boolean;
+  isHidden: boolean;
   author: { id: string; name: string; avatarUrl: string | null; headline: string | null } | null;
   recommendedMember: { id: string; name: string; headline: string | null } | null;
   outside: { name: string; trade: string | null; area: string | null } | null;
@@ -107,6 +111,7 @@ export type RequestDetail = {
   createdAt: string;
   editedAt: string | null;
   solvedReplyId: string | null;
+  isHidden: boolean;
   author: { id: string; name: string; avatarUrl: string | null; headline: string | null } | null;
   replies: RequestReply[];
 };
@@ -118,7 +123,7 @@ export async function getRequest(id: string): Promise<RequestDetail | null> {
     supabase
       .from("requests")
       .select(
-        `id, community_id, title, body, category_slug, status, created_at, edited_at, solved_reply_id,
+        `id, community_id, title, body, category_slug, status, created_at, edited_at, solved_reply_id, is_hidden,
          author:profiles!requests_author_id_fkey(id, display_name, avatar_url, headline),
          community:communities(name, is_sample)`,
       )
@@ -127,7 +132,7 @@ export async function getRequest(id: string): Promise<RequestDetail | null> {
     supabase
       .from("replies")
       .select(
-        `id, kind, body, ext_name, ext_trade, ext_area, created_at, edited_at, is_simulated,
+        `id, kind, body, ext_name, ext_trade, ext_area, created_at, edited_at, is_simulated, is_hidden,
          author:profiles!replies_author_id_fkey(id, display_name, avatar_url, headline),
          recommended:profiles!replies_recommended_user_id_fkey(id, display_name, headline),
          offering:offerings(label),
@@ -154,6 +159,8 @@ export async function getRequest(id: string): Promise<RequestDetail | null> {
     createdAt: request.created_at,
     editedAt: request.edited_at,
     solvedReplyId: request.solved_reply_id,
+    // Only its author and the community's admins can load a hidden request at all.
+    isHidden: request.is_hidden,
     author: request.author
       ? {
           id: request.author.id,
@@ -169,6 +176,8 @@ export async function getRequest(id: string): Promise<RequestDetail | null> {
       createdAt: r.created_at,
       editedAt: r.edited_at,
       isSimulated: r.is_simulated,
+      // Only its author can load a hidden reply.
+      isHidden: r.is_hidden,
       author: r.author
         ? { id: r.author.id, name: r.author.display_name, avatarUrl: r.author.avatar_url, headline: r.author.headline }
         : null,

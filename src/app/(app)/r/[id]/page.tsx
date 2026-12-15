@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import { ArrowLeft, CheckCircle2, FlaskConical, Lock, MessageCircle, PartyPopper, Pencil } from "lucide-react";
+import { ArrowLeft, CheckCircle2, EyeOff, FlaskConical, Lock, MessageCircle, PartyPopper, Pencil } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { CategoryLabel, categories } from "@/components/domain/category-icon";
 import { ConnectButton } from "@/components/connections/connect-button";
+import { ReportButton } from "@/components/moderation/report-button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { setContentHidden } from "@/app/actions/moderation";
 import { ClearAskDraft } from "@/components/knowledge/clear-ask-draft";
 import { DeleteRequestButton } from "@/components/knowledge/delete-request";
 import { DeleteReplyButton, HelpfulButton, MarkSolutionButton, SolveControls } from "@/components/knowledge/reply-actions";
@@ -66,7 +69,10 @@ async function RequestView({
   // Simulated demo replies don't count as neighbours' contributions for deleting.
   const realReplyCount = request.replies.filter((r) => !r.isSimulated).length;
   const community = viewer?.communities.find((c) => c.id === request.communityId);
-  const canReply = Boolean(viewer && community && !isOwner);
+  const canReply = Boolean(viewer && community && !isOwner && !request.isHidden);
+  // Moderation exists only in real communities, for signed-up members.
+  const isAdmin = community?.role === "admin" && !request.isSample;
+  const canReport = Boolean(viewer && community && !viewer.isGuest && !request.isSample);
 
   // Who you could recommend, and what you could link when offering help.
   const [members, mine] =
@@ -129,6 +135,35 @@ async function RequestView({
       );
     }
     if (mineReply && reply.id !== request!.solvedReplyId) parts.push(<DeleteReplyButton key="remove" replyId={reply.id} />);
+    if (isAdmin && !reply.isHidden && !reply.isSimulated) {
+      parts.push(
+        <ConfirmDialog
+          key="hide"
+          triggerLabel="Hide"
+          triggerIcon={<EyeOff aria-hidden className="size-4" />}
+          triggerClassName="text-ink-subtle"
+          iconNode={<EyeOff aria-hidden className="size-6" />}
+          title="Hide this reply?"
+          body={<p>It disappears for everyone except its author, and stops counting in search and &ldquo;Helped&rdquo;. You can unhide it from Reports.</p>}
+          confirmLabel="Hide reply"
+          pendingLabel="Hiding"
+          action={setContentHidden}
+          fields={{ type: "reply", target: reply.id, hidden: "true" }}
+        />,
+      );
+    }
+    if (canReport && !mineReply && reply.author && !reply.isSimulated) {
+      parts.push(
+        <ReportButton
+          key="report"
+          type="reply"
+          targetId={reply.id}
+          label={`Report ${reply.author.name.split(" ")[0]}'s reply`}
+          iconOnly
+          className="ml-auto"
+        />,
+      );
+    }
     const connect = !mineReply && reply.author ? connectFor(reply.author, reply) : null;
     if (connect) parts.push(connect);
     return parts.length ? parts : undefined;
@@ -157,6 +192,33 @@ async function RequestView({
         <Notice tone="success" icon={CheckCircle2}>
           <span className="font-semibold">Changes saved.</span> Your request now shows as edited.
         </Notice>
+      )}
+
+      {request.isHidden && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-2xl border border-line-strong bg-sunken px-4 py-3 text-sm text-ink"
+        >
+          <EyeOff aria-hidden className="size-5 shrink-0 text-ink-muted" />
+          <span className="min-w-0 flex-1">
+            <span className="font-semibold">Hidden by a community admin.</span>{" "}
+            {isOwner ? "Only you and the community's admins can see it." : "Only its author and the community's admins can see it."}
+          </span>
+          {isAdmin && (
+            <ConfirmDialog
+              triggerLabel="Unhide"
+              triggerVariant="secondary"
+              iconNode={<EyeOff aria-hidden className="size-6" />}
+              tone="neutral"
+              title="Show this request again?"
+              body={<p>Members of {request.communityName} will be able to see and search it again.</p>}
+              confirmLabel="Unhide"
+              pendingLabel="Unhiding"
+              action={setContentHidden}
+              fields={{ type: "request", target: request.id, hidden: "false" }}
+            />
+          )}
+        </div>
       )}
 
       <article className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
@@ -193,6 +255,31 @@ async function RequestView({
         </div>
 
         {request.body && <p className="mt-4 whitespace-pre-line text-[15px] leading-relaxed text-ink">{request.body}</p>}
+
+        {!isOwner && (canReport || (isAdmin && !request.isHidden)) && (
+          <div className="mt-4 flex flex-wrap items-center justify-end gap-1">
+            {isAdmin && !request.isHidden && (
+              <ConfirmDialog
+                triggerLabel="Hide"
+                triggerIcon={<EyeOff aria-hidden className="size-4" />}
+                triggerClassName="text-ink-subtle"
+                iconNode={<EyeOff aria-hidden className="size-6" />}
+                title="Hide this request?"
+                body={
+                  <p>
+                    It disappears from the feed, search and the Demand Pulse for everyone. Its author and the
+                    community&apos;s admins can still open it, and you can unhide it later.
+                  </p>
+                }
+                confirmLabel="Hide request"
+                pendingLabel="Hiding"
+                action={setContentHidden}
+                fields={{ type: "request", target: request.id, hidden: "true" }}
+              />
+            )}
+            {canReport && <ReportButton type="request" targetId={request.id} label="Report request" />}
+          </div>
+        )}
 
         {isOwner && (
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">

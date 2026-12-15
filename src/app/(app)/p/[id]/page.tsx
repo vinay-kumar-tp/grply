@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { SignedOut } from "@/components/community/no-community";
 import { ConnectButton } from "@/components/connections/connect-button";
 import { BlockButton, RemoveConnectionButton } from "@/components/connections/request-actions";
+import { ReportButton } from "@/components/moderation/report-button";
 import { SharedContact } from "@/components/connections/shared-contact";
 import { ProfileView } from "@/components/people/profile-view";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -144,6 +145,15 @@ async function Person({ params }: { params: PageProps<"/p/[id]">["params"] }) {
       <div className="mt-4 flex flex-wrap justify-center gap-2">
         {connected && <RemoveConnectionButton userId={person.id} name={person.name} />}
         <BlockButton userId={person.id} name={person.name} blocked={connection.kind === "blocked"} />
+        {/* Reporting exists only for signed-up members, about people in a real community you share. */}
+        {!viewer.isGuest && !person.isSample && sharedCommunities.some((c) => !c.isSample) && (
+          <ReportButton
+            type="profile"
+            targetId={person.id}
+            communityId={sharedCommunities.find((c) => !c.isSample)?.id}
+            label={`Report ${firstName}`}
+          />
+        )}
       </div>
     </>
   );

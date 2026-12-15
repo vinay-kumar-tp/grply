@@ -328,3 +328,185 @@ from (values
   (24, 1), (24, 3), (26, 8), (26, 4), (26, 12)
 ) as t(reply, voter)
 on conflict do nothing;
+
+-- ---------------------------------------------------------------------------
+-- Phase 6A: Sample community promotion configs, businesses, campaigns, and
+-- simulated demo metrics (strictly is_sample = true / is_demo = true).
+-- ---------------------------------------------------------------------------
+
+-- Add a sample college community & startup/professional community so all three
+-- community types (residential, college, startup/professional) are represented.
+insert into public.communities
+  (id, slug, name, description, kind, locality, invite_code, discovery_policy, allow_name_external, is_sample)
+values
+  ('5a000000-0000-4000-8000-000000000004', 'sample-rvce-learners', 'Bengaluru Campus Builders',
+   'Students and alumni sharing internship leads, study groups, and project help.',
+   'professional', 'Mysore Road', 'CAMPUSDEMO', 'opted_in', true, true),
+  ('5a000000-0000-4000-8000-000000000005', 'sample-indiranagar-founders', 'Indiranagar Founders & Makers',
+   'Early-stage founders, designers, and engineers in east Bengaluru.',
+   'professional', 'Indiranagar', 'FOUNDERDEMO', 'opted_in', true, true)
+on conflict (id) do nothing;
+
+insert into public.community_promotion_configs (community_id, default_audience_segments, max_impressions_per_day, min_organic_gap) values
+  ('5a000000-0000-4000-8000-000000000001', array['residents', 'parents'], 2, 5),
+  ('5a000000-0000-4000-8000-000000000002', array['residents', 'professionals'], 2, 5),
+  ('5a000000-0000-4000-8000-000000000003', array['professionals', 'fitness-enthusiasts'], 2, 5),
+  ('5a000000-0000-4000-8000-000000000004', array['students', 'technology-enthusiasts'], 2, 5),
+  ('5a000000-0000-4000-8000-000000000005', array['professionals', 'entrepreneurs', 'technology-enthusiasts'], 2, 5)
+on conflict (community_id) do nothing;
+
+-- Sample businesses across categories (education, food, retail, home services,
+-- technology, fitness, professional/creative, and regulated healthcare).
+insert into public.business_profiles
+  (id, owner_id, name, description, primary_category, subcategory, products_services, location, service_areas, website_url, enquiry_method, enquiry_value, is_active, is_sample)
+values
+  ('6a000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000001',
+   'VidyaSagar Maths Studio',
+   'Small-group CBSE & ICSE mathematics coaching for Classes 8–12 with weekly doubt-clearing sessions.',
+   'education', 'Board exam coaching', 'Class 8–12 Maths batches, weekend problem-solving clinics',
+   'Jayanagar 4th Block', array['Jayanagar', 'JP Nagar', 'Basavanagudi'],
+   'https://example.com/vidyasagar-maths', 'whatsapp', '+91 98450 00001', true, true),
+
+  ('6a000000-0000-4000-8000-000000000002', '5b000000-0000-4000-8000-000000000011',
+   'Annapurna Homestyle Tiffin',
+   'Freshly cooked South Indian vegetarian lunch boxes with low-oil options for seniors and families.',
+   'food-beverages', 'Home tiffin', 'Daily lunch tiffin, senior-friendly light meals',
+   'Jayanagar 3rd Block', array['Jayanagar', 'Siddapura'],
+   'https://example.com/annapurna-tiffin', 'whatsapp', '+91 98450 00002', true, true),
+
+  ('6a000000-0000-4000-8000-000000000003', '5b000000-0000-4000-8000-000000000002',
+   'StepRight Walking Footwear',
+   'Cushioned everyday walking shoes and sandals fitted for Bengaluru pavements.',
+   'fashion-retail', 'Footwear', 'Walking shoes, arch-support insoles, kids school shoes',
+   'Jayanagar 9th Block', array['Jayanagar', 'JP Nagar'],
+   'https://example.com/stepright', 'phone', '+91 98450 00003', true, true),
+
+  ('6a000000-0000-4000-8000-000000000004', '5b000000-0000-4000-8000-000000000005',
+   'SparkSafe Electricals & AC',
+   'Licensed residential electricians for MCB troubleshooting, earthing checks, and split AC servicing.',
+   'home-services', 'Electrical & AC', 'MCB repair, earthing audit, split AC coil wash',
+   'Jayanagar 4th Block', array['Jayanagar', 'South Bengaluru'],
+   'https://example.com/sparksafe', 'phone', '+91 98450 00004', true, true),
+
+  ('6a000000-0000-4000-8000-000000000005', '5b000000-0000-4000-8000-000000000008',
+   'ByteCare Laptop Clinic',
+   'Same-day laptop SSD upgrades, hinge repairs, and Wi-Fi mesh setup for homes and students.',
+   'technology', 'Device repair', 'Laptop repair, SSD/RAM upgrades, home Wi-Fi setup',
+   'JP Nagar 2nd Phase', array['Jayanagar', 'JP Nagar', 'Mysore Road'],
+   'https://example.com/bytecare', 'email', 'hello@bytecare.example.invalid', true, true),
+
+  ('6a000000-0000-4000-8000-000000000006', '5b000000-0000-4000-8000-000000000009',
+   'Prana Morning Yoga',
+   'Small-batch Hatha and mobility yoga sessions for working professionals and seniors.',
+   'fitness-sports', 'Yoga', 'Morning Hatha yoga, beginner mobility batches',
+   'Jayanagar', array['Jayanagar', 'Basavanagudi'],
+   'https://example.com/prana-yoga', 'whatsapp', '+91 98450 00006', true, true),
+
+  ('6a000000-0000-4000-8000-000000000007', '5b000000-0000-4000-8000-000000000010',
+   'Katha Brand & Print Studio',
+   'Identity design, pitch decks, and packaging print support for early-stage teams.',
+   'professional-services', 'Design studio', 'Startup pitch decks, brand identity, print collateral',
+   'Indiranagar', array['Indiranagar', 'Bengaluru'],
+   'https://example.com/katha-studio', 'email', 'studio@katha.example.invalid', true, true),
+
+  ('6a000000-0000-4000-8000-000000000008', '5b000000-0000-4000-8000-000000000007',
+   'Jayanagar Child Dental Care',
+   'Paediatric dental check-ups and preventive care for children.',
+   'healthcare', 'Paediatric dentistry', 'Kids dental check-ups, cavity prevention',
+   'Jayanagar 4th Block', array['Jayanagar'],
+   'https://example.com/child-dental', 'phone', '+91 98450 00008', true, true)
+on conflict (id) do nothing;
+
+-- Sample campaigns (active, multi-community, expired, and regulated)
+insert into public.promotion_campaigns
+  (id, business_id, internal_name, headline, description, promoted_item, primary_category, subcategory,
+   audience_segments, interest_tags, geo_targeting, requires_geo_match, service_area, offer_text,
+   start_date, end_date, destination_type, destination_url, status, is_sample)
+values
+  ('6b000000-0000-4000-8000-000000000001', '6a000000-0000-4000-8000-000000000001',
+   'Board Prep Maths Batch',
+   'Evening Class 10 CBSE Maths batch — 6 seats per group',
+   'Concept clarity in algebra and trigonometry with weekly practice tests in Jayanagar 4th Block.',
+   'Class 10 Maths small-group coaching', 'education', 'Board exam coaching',
+   array['parents', 'students'], array['maths', 'tutoring', 'boards'], array['Jayanagar'], true,
+   'Jayanagar 4th Block', 'First trial class free',
+   current_date - 10, current_date + 45, 'product_page', 'https://example.com/vidyasagar-maths/class-10', 'active', true),
+
+  ('6b000000-0000-4000-8000-000000000002', '6a000000-0000-4000-8000-000000000004',
+   'Pre-Summer AC & Wiring Check',
+   'Split AC coil wash & MCB safety check in Jayanagar',
+   'Thorough indoor + outdoor unit cleaning and earthing check by licensed technicians.',
+   'AC servicing & electrical check', 'home-services', 'Electrical & AC',
+   array['residents'], array['electrical', 'ac', 'home repair'], array['Jayanagar'], true,
+   'Jayanagar & JP Nagar', '₹150 off on 2+ ACs',
+   current_date - 5, current_date + 30, 'website', 'https://example.com/sparksafe/ac-service', 'active', true),
+
+  ('6b000000-0000-4000-8000-000000000003', '6a000000-0000-4000-8000-000000000005',
+   'SSD Upgrade & Student Tune-Up',
+   'Same-day laptop SSD upgrade & thermal cleaning',
+   'Speed up older laptops without losing data. Drop-off or doorstep pickup across South Bengaluru.',
+   'Laptop SSD & RAM upgrade', 'technology', 'Device repair',
+   array['students', 'professionals', 'technology-enthusiasts'], array['laptop', 'coding', 'photography'], array[]::text[], false,
+   'Bengaluru', 'Free diagnostic check',
+   current_date - 7, current_date + 30, 'enquiry', 'https://example.com/bytecare/enquire', 'active', true),
+
+  ('6b000000-0000-4000-8000-000000000004', '6a000000-0000-4000-8000-000000000003',
+   'Diwali Footwear Sale (Expired)',
+   'Walking shoes clearance in Jayanagar',
+   'Previous seasonal offer that has already reached its end date.',
+   'Walking shoes', 'fashion-retail', 'Footwear',
+   array['residents'], array['running', 'walking'], array['Jayanagar'], false,
+   'Jayanagar', '20% off',
+   current_date - 40, current_date - 5, 'website', 'https://example.com/stepright/sale', 'active', true),
+
+  ('6b000000-0000-4000-8000-000000000005', '6a000000-0000-4000-8000-000000000008',
+   'Kids Dental Check-up Week',
+   'Gentle paediatric dental check-ups near Jayanagar',
+   'Preventive dental screening for children aged 4–14. Regulated category requiring extra admin review.',
+   'Paediatric dental check-up', 'healthcare', 'Paediatric dentistry',
+   array['parents'], array['kids', 'dental'], array['Jayanagar'], true,
+   'Jayanagar 4th Block', null,
+   current_date - 2, current_date + 20, 'website', 'https://example.com/child-dental', 'submitted', true)
+on conflict (id) do nothing;
+
+-- Community-specific approvals (independent per community)
+insert into public.campaign_community_approvals
+  (id, campaign_id, community_id, status, relevance_reason, decision_reason, reviewed_by, reviewed_at)
+values
+  -- Maths studio: approved in Banyan Grove, rejected as irrelevant in Two-Wheeler Exchange
+  ('6c000000-0000-4000-8000-000000000001', '6b000000-0000-4000-8000-000000000001', '5a000000-0000-4000-8000-000000000001',
+   'approved', 'Walking distance for families in Banyan Grove.', 'Helpful for Class 10 parents in the society.', '5b000000-0000-4000-8000-000000000001', now() - interval '9 days'),
+  ('6c000000-0000-4000-8000-000000000002', '6b000000-0000-4000-8000-000000000001', '5a000000-0000-4000-8000-000000000002',
+   'rejected', 'Local tutoring in South Bengaluru.', 'Not relevant to a two-wheeler buy/sell group.', '5b000000-0000-4000-8000-000000000021', now() - interval '8 days'),
+
+  -- SparkSafe AC: approved in Banyan Grove
+  ('6c000000-0000-4000-8000-000000000003', '6b000000-0000-4000-8000-000000000002', '5a000000-0000-4000-8000-000000000001',
+   'approved', 'Residents regularly ask for AC servicing and MCB checks.', 'Approved for summer maintenance.', '5b000000-0000-4000-8000-000000000001', now() - interval '4 days'),
+
+  -- ByteCare: approved in Campus Builders & Indiranagar Founders, pending in Banyan Grove
+  ('6c000000-0000-4000-8000-000000000004', '6b000000-0000-4000-8000-000000000003', '5a000000-0000-4000-8000-000000000004',
+   'approved', 'Students frequently need fast laptop upgrades before exams.', 'Useful for campus members.', '5b000000-0000-4000-8000-000000000001', now() - interval '6 days'),
+  ('6c000000-0000-4000-8000-000000000005', '6b000000-0000-4000-8000-000000000003', '5a000000-0000-4000-8000-000000000001',
+   'pending', 'Doorstep laptop support for residents.', null, null, null),
+
+  -- Expired footwear campaign: approved in Banyan Grove (will not show because end_date < today)
+  ('6c000000-0000-4000-8000-000000000006', '6b000000-0000-4000-8000-000000000004', '5a000000-0000-4000-8000-000000000001',
+   'approved', 'Neighbourhood footwear store.', 'Approved for Diwali.', '5b000000-0000-4000-8000-000000000001', now() - interval '35 days'),
+
+  -- Regulated healthcare campaign: pending review in Banyan Grove
+  ('6c000000-0000-4000-8000-000000000007', '6b000000-0000-4000-8000-000000000005', '5a000000-0000-4000-8000-000000000001',
+   'pending', 'Nearby clinic for families with school-age kids.', null, null, null)
+on conflict (id) do nothing;
+
+-- Simulated demo impressions & clicks (flagged is_demo = true)
+insert into public.promotion_impressions (campaign_id, community_id, viewer_id, impression_date, is_demo) values
+  ('6b000000-0000-4000-8000-000000000001', '5a000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000004', current_date - 3, true),
+  ('6b000000-0000-4000-8000-000000000001', '5a000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000007', current_date - 2, true),
+  ('6b000000-0000-4000-8000-000000000001', '5a000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000010', current_date - 1, true),
+  ('6b000000-0000-4000-8000-000000000002', '5a000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000003', current_date - 2, true),
+  ('6b000000-0000-4000-8000-000000000002', '5a000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000008', current_date - 1, true)
+on conflict do nothing;
+
+insert into public.promotion_clicks (campaign_id, community_id, viewer_id, is_demo) values
+  ('6b000000-0000-4000-8000-000000000001', '5a000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000004', true),
+  ('6b000000-0000-4000-8000-000000000002', '5a000000-0000-4000-8000-000000000001', '5b000000-0000-4000-8000-000000000008', true);

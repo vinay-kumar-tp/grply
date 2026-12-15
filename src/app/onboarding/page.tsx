@@ -53,6 +53,7 @@ async function Onboarding() {
         discoverable: viewer.current.discoverable,
         searchable: viewer.profile.discoverable,
         shareContact: details.contact?.shareWithConnections ?? false,
+        promotionsEnabled: true,
         contact: null,
         contactMethod: details.contact?.method ?? "whatsapp",
         contactValue: details.contact?.value ?? "",

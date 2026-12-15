@@ -41,8 +41,19 @@ export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
           </Link>
         </p>
         <p className="mt-3 text-center text-xs leading-relaxed text-ink-subtle">
-          Only members of your communities can see your profile. We never show your phone number unless
-          you accept a connection.
+          Only members of your communities can see your profile. Your contact details stay private unless you
+          accept a connection and choose to share them.
+        </p>
+        <p className="mt-3 text-center text-xs leading-relaxed text-ink-subtle">
+          By signing in you agree to the{" "}
+          <Link href="/terms" className="underline hover:text-ink">
+            Terms
+          </Link>{" "}
+          and the{" "}
+          <Link href="/privacy" className="underline hover:text-ink">
+            Privacy notice
+          </Link>
+          .
         </p>
       </div>
     </div>

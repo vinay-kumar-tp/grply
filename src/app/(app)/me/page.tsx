@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CheckCircle2, ChevronRight, Globe2, Handshake, Lock, LogOut, Pencil, PlugZap, Search } from "lucide-react";
+import { CheckCircle2, ChevronRight, Globe2, Handshake, Lock, LogOut, Megaphone, Pencil, PlugZap, Search } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
@@ -12,9 +12,11 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { countIncoming } from "@/lib/data/connections";
 import { getOwnProfileDetails } from "@/lib/data/people";
+import { getMemberPromotionPreference } from "@/lib/data/promotions";
 import { getHelpedCount } from "@/lib/data/requests";
 import { getViewer } from "@/lib/data/viewer";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { LegalLinks } from "@/components/legal/legal-page";
 
 export const metadata: Metadata = { title: "Me" };
 
@@ -46,10 +48,11 @@ async function Me({ searchParams }: { searchParams: PageProps<"/me">["searchPara
   if (!viewer.profile.onboarded) redirect("/onboarding");
 
   const saved = (await searchParams).saved === "1";
-  const [{ offerings, contact }, helped, waiting] = await Promise.all([
+  const [{ offerings, contact }, helped, waiting, promotionsEnabled] = await Promise.all([
     getOwnProfileDetails(viewer),
     getHelpedCount(viewer.id),
     countIncoming(viewer.id),
+    getMemberPromotionPreference(viewer.id),
   ]);
 
   return (
@@ -105,8 +108,27 @@ async function Me({ searchParams }: { searchParams: PageProps<"/me">["searchPara
         <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-subtle" />
       </Link>
 
+      <Link
+        href="/business"
+        className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-5 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-soft sm:p-6"
+      >
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-600">
+          <Megaphone aria-hidden className="size-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-lg font-bold">Business promotions</span>
+          <span className="block text-sm text-ink-muted">
+            Create a business profile, submit promotions to communities, and view aggregate stats
+          </span>
+        </span>
+        <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-subtle" />
+      </Link>
+
       <section className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
-        <h2 className="text-lg font-bold">Your privacy</h2>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-lg font-bold">Your privacy</h2>
+          <LegalLinks className="text-sm text-ink-muted" />
+        </div>
         <ul className="mt-3 flex flex-col gap-3 text-[15px] text-ink-muted">
           <li className="flex gap-3">
             <Lock aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-600" />
@@ -140,6 +162,14 @@ async function Me({ searchParams }: { searchParams: PageProps<"/me">["searchPara
                   ? "People in other communities can find what you offer (first name, photo and offerings only)."
                   : `You've allowed discovery beyond ${viewer.current.name}, but its admin hasn't turned it on, so nobody outside can find you yet.`
                 : `Only members of ${viewer.current.name} can find you.`}
+            </span>
+          </li>
+          <li className="flex gap-3">
+            <Megaphone aria-hidden className="mt-0.5 size-5 shrink-0 text-primary-600" />
+            <span>
+              {promotionsEnabled
+                ? "Relevant, admin-approved community promotions may appear on your Home feed, clearly labelled Sponsored."
+                : "Community promotions are turned off for you. You won't see sponsored cards on Home."}
             </span>
           </li>
         </ul>

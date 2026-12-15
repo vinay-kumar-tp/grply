@@ -5,6 +5,7 @@ import { Logo } from "@/components/brand/logo";
 import { PersonCard } from "@/components/domain/person-card";
 import { RequestCard } from "@/components/domain/request-card";
 import { ButtonLink } from "@/components/ui/button";
+import { LegalLinks } from "@/components/legal/legal-page";
 
 const steps = [
   {
@@ -112,8 +113,9 @@ export default function LandingPage() {
         </section>
       </main>
 
-      <footer className="mx-auto max-w-6xl px-4 py-8 text-sm text-ink-subtle md:px-8">
-        GRPLY is an early pilot, made in Bengaluru. Cards above show sample content.
+      <footer className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-8 text-sm text-ink-subtle md:px-8">
+        <span>GRPLY is an early pilot, made in Bengaluru. Cards above show sample content.</span>
+        <LegalLinks />
       </footer>
     </div>
   );

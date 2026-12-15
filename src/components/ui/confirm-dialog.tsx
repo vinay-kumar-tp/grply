@@ -19,6 +19,7 @@ export function ConfirmDialog({
   triggerSize = "sm",
   triggerClassName,
   icon: Icon,
+  iconNode,
   tone = "danger",
   title,
   body,
@@ -33,7 +34,10 @@ export function ConfirmDialog({
   triggerVariant?: ButtonProps["variant"];
   triggerSize?: ButtonProps["size"];
   triggerClassName?: string;
-  icon: LucideIcon;
+  /** The dialog's icon, from client components. */
+  icon?: LucideIcon;
+  /** The same as an element, from server components (a component can't cross into a client component). */
+  iconNode?: ReactNode;
   tone?: "danger" | "neutral";
   title: string;
   body: ReactNode;
@@ -85,7 +89,7 @@ export function ConfirmDialog({
               tone === "danger" ? "bg-danger-50 text-danger-600" : "bg-sunken text-ink-muted",
             )}
           >
-            <Icon aria-hidden className="size-6" />
+            {iconNode ?? (Icon ? <Icon aria-hidden className="size-6" /> : null)}
           </span>
           <h2 id={titleId} className="text-lg font-bold">
             {title}

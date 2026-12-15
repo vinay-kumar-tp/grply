@@ -9,6 +9,7 @@ import { Switch } from "@/components/ui/switch";
 import { helpSuggestions, interestSuggestions, LIMITS, type Visibility } from "@/lib/people/offerings";
 import { cn } from "@/lib/utils";
 import { hasOffering, toggleOffering, type EditorState } from "./editor-state";
+import Link from "next/link";
 
 type SectionProps = { state: EditorState; setState: Dispatch<SetStateAction<EditorState>> };
 
@@ -61,6 +62,14 @@ export function BasicsSection({ state, setState, showBio = false }: SectionProps
           )}
         </Field>
       )}
+      <div className="rounded-2xl border border-line bg-surface p-4">
+        <Switch
+          checked={state.promotionsEnabled !== false}
+          onChange={(promotionsEnabled) => setState((s) => ({ ...s, promotionsEnabled }))}
+          label="Show relevant community promotions on Home"
+          description="Only promotions approved by your community admin and relevant to your interests or community appear, clearly labelled Sponsored. Businesses never see your profile, requests, or contact details."
+        />
+      </div>
     </div>
   );
 }
@@ -200,6 +209,14 @@ export function HelpSection({ state, setState, showVisibility = false }: Section
           </ul>
         </div>
       )}
+      <div className="rounded-2xl border border-line bg-surface p-4">
+        <Switch
+          checked={state.promotionsEnabled !== false}
+          onChange={(promotionsEnabled) => setState((s) => ({ ...s, promotionsEnabled }))}
+          label="Show relevant community promotions on Home"
+          description="Only promotions approved by your community admin and relevant to your interests or community appear, clearly labelled Sponsored. Businesses never see your profile, requests, or contact details."
+        />
+      </div>
     </div>
   );
 }
@@ -281,6 +298,14 @@ export function InterestsSection({ state, setState }: SectionProps) {
           <Plus aria-hidden className="size-5" />
         </Button>
       </div>
+      <div className="rounded-2xl border border-line bg-surface p-4">
+        <Switch
+          checked={state.promotionsEnabled !== false}
+          onChange={(promotionsEnabled) => setState((s) => ({ ...s, promotionsEnabled }))}
+          label="Show relevant community promotions on Home"
+          description="Only promotions approved by your community admin and relevant to your interests or community appear, clearly labelled Sponsored. Businesses never see your profile, requests, or contact details."
+        />
+      </div>
     </div>
   );
 }
@@ -308,6 +333,11 @@ export function PrivacySection({
             <span className="font-semibold text-ink">Your contact details</span> are never shown on your profile.
             People you accept as connections see them only if you choose to share below.
           </span>
+        </li>
+        <li className="pl-7">
+          <Link href="/privacy" target="_blank" className="font-semibold text-primary-700 hover:underline">
+            Read the full privacy notice
+          </Link>
         </li>
       </ul>
 
@@ -397,6 +427,14 @@ export function PrivacySection({
               )}
             </>
           }
+        />
+      </div>
+      <div className="rounded-2xl border border-line bg-surface p-4">
+        <Switch
+          checked={state.promotionsEnabled !== false}
+          onChange={(promotionsEnabled) => setState((s) => ({ ...s, promotionsEnabled }))}
+          label="Show relevant community promotions on Home"
+          description="Only promotions approved by your community admin and relevant to your interests or community appear, clearly labelled Sponsored. Businesses never see your profile, requests, or contact details."
         />
       </div>
     </div>

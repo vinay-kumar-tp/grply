@@ -20,6 +20,8 @@ export type ProfilePayload = {
   searchable: boolean;
   /** Explicit consent to show the contact to accepted connections. */
   shareContact: boolean;
+  /** Explicit member choice for community-admin-approved promotions on Home. */
+  promotionsEnabled?: boolean;
 };
 
 export type SaveResult = { ok: false; message: string };
@@ -114,6 +116,13 @@ export async function saveProfile(payload: ProfilePayload, mode: "onboarding" | 
       .eq("community_id", viewer.current.id)
       .eq("user_id", viewer.id);
     if (error) return { ok: false, message: "We couldn't save your discovery choice. Please try again." };
+  }
+
+  if (typeof payload.promotionsEnabled === "boolean") {
+    const { error } = await supabase
+      .from("member_promotion_preferences")
+      .upsert({ user_id: viewer.id, promotions_enabled: payload.promotionsEnabled });
+    if (error) return { ok: false, message: "We couldn't save your promotion preference. Please try again." };
   }
 
   redirect(mode === "onboarding" ? "/home?welcome=1" : "/me?saved=1");

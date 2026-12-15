@@ -7,11 +7,14 @@ import { categories, type CategorySlug } from "@/components/domain/category-icon
 import { PersonCard } from "@/components/domain/person-card";
 import { RequestCard } from "@/components/domain/request-card";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
+import { SponsoredCard } from "@/components/promotions/sponsored-card";
 import { ButtonLink } from "@/components/ui/button";
 import { LoadingList, Skeleton } from "@/components/ui/skeleton";
 import { countIncoming } from "@/lib/data/connections";
 import { getCommunityMembers } from "@/lib/data/people";
+import { getEligibleHomePromotions, recordHomePromotionImpression } from "@/lib/data/promotions";
 import { getFeed } from "@/lib/data/requests";
+import { selectHomePromotions } from "@/lib/promotions/matching";
 import { matchNeeds } from "@/lib/requests/matching";
 import { getViewer } from "@/lib/data/viewer";
 import { timeAgo } from "@/lib/format";
@@ -52,11 +55,12 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
 
   const welcome = (await searchParams).welcome === "1";
   const community = viewer.current;
-  const [members, latest, open, waiting] = await Promise.all([
+  const [members, latest, open, waiting, promoData] = await Promise.all([
     getCommunityMembers(community, viewer),
     getFeed(community, { limit: 3 }),
     getFeed(community, { status: "open", limit: 50 }),
     countIncoming(viewer.id),
+    getEligibleHomePromotions(community.id),
   ]);
   const me = members.find((m) => m.id === viewer.id);
   const myHelp = (me?.offerings ?? []).filter((o) => o.kind !== "interest");
@@ -95,6 +99,19 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
     .map(([slug, people]) => ({ slug, count: people.size }))
     .sort((a, b) => b.count - a.count)
     .slice(0, 6);
+
+  const organicCount = needs.length + likeMinded.length + offered.length + latest.length;
+  const shownPromotions = selectHomePromotions(
+    promoData.promotions,
+    organicCount,
+    promoData.impressionsToday,
+    promoData.policy,
+  );
+  if (shownPromotions.length > 0) {
+    await Promise.all(
+      shownPromotions.map((promo) => recordHomePromotionImpression(promo.campaignId, community.id)),
+    );
+  }
 
   return (
     <div className="flex flex-col gap-10">
@@ -317,6 +334,27 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
           <ArrowRight aria-hidden className="size-4" />
         </Link>
       </section>
+
+      {shownPromotions.map((promo) => (
+        <SponsoredCard
+          key={promo.campaignId}
+          campaignId={promo.campaignId}
+          communityId={community.id}
+          businessName={promo.businessName}
+          businessLogoUrl={promo.businessLogoUrl}
+          headline={promo.headline}
+          description={promo.description}
+          creativeUrl={promo.creativeUrl}
+          promotedItem={promo.promotedItem}
+          categoryLabel={promo.categoryLabel}
+          offerText={promo.offerText}
+          serviceArea={promo.serviceArea}
+          destinationType={promo.destinationType}
+          destinationUrl={promo.destinationUrl}
+          matchReason={promo.matchReason}
+          isSample={promo.isSample}
+        />
+      ))}
     </div>
   );
 }

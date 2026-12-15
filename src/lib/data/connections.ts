@@ -286,12 +286,14 @@ export async function getWhyConnect(
       .from("requests")
       .select("id, title, body, status, category_slug, solved_reply_id")
       .eq("author_id", viewer.id)
+      .eq("is_hidden", false)
       .order("created_at", { ascending: false })
       .limit(50),
     supabase
       .from("requests")
       .select("id, title")
       .eq("author_id", person.id)
+      .eq("is_hidden", false)
       .order("created_at", { ascending: false })
       .limit(50),
   ]);
@@ -301,7 +303,7 @@ export async function getWhyConnect(
   const none = Promise.resolve({ data: [] as never[] });
   const [{ data: theirReplies }, { data: recommended }, { data: myReplies }] = await Promise.all([
     myIds.length
-      ? supabase.from("replies").select("id, request_id, kind, is_simulated").eq("author_id", person.id).in("request_id", myIds)
+      ? supabase.from("replies").select("id, request_id, kind, is_simulated").eq("author_id", person.id).eq("is_hidden", false).in("request_id", myIds)
       : none,
     myIds.length
       ? supabase
@@ -309,10 +311,11 @@ export async function getWhyConnect(
           .select("id, request_id, kind, is_simulated")
           .eq("recommended_user_id", person.id)
           .neq("author_id", person.id)
+          .eq("is_hidden", false)
           .in("request_id", myIds)
       : none,
     theirIds.length
-      ? supabase.from("replies").select("request_id").eq("author_id", viewer.id).in("request_id", theirIds)
+      ? supabase.from("replies").select("request_id").eq("author_id", viewer.id).eq("is_hidden", false).in("request_id", theirIds)
       : none,
   ]);
 

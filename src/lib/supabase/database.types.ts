@@ -23,7 +23,93 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "categories": {
+            "audience_segments": {
+                  Row: {
+                    "description": string | null,"is_active": boolean,"label": string,"slug": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "description"?: string | null,"is_active"?: boolean,"label": string,"slug": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "description"?: string | null,"is_active"?: boolean,"label"?: string,"slug"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+
+                  ]
+                },"business_categories": {
+                  Row: {
+                    "is_active": boolean,"label": string,"policy_note": string | null,"review_level": string,"slug": string,"sort_order": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "is_active"?: boolean,"label": string,"policy_note"?: string | null,"review_level"?: string,"slug": string,"sort_order"?: number
+                  }
+                  Update: {
+                    "is_active"?: boolean,"label"?: string,"policy_note"?: string | null,"review_level"?: string,"slug"?: string,"sort_order"?: number
+                  }
+                  Relationships: [
+
+                  ]
+                },"business_profiles": {
+                  Row: {
+                    "created_at": string,"description": string,"enquiry_method": Database["public"]['Enums']["contact_method"] | null,"enquiry_value": string | null,"id": string,"is_active": boolean,"is_sample": boolean,"location": string,"logo_url": string | null,"name": string,"owner_id": string,"primary_category": string,"products_services": string,"service_areas": (string)[],"subcategory": string | null,"updated_at": string,"website_url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"description": string,"enquiry_method"?: Database["public"]['Enums']["contact_method"] | null,"enquiry_value"?: string | null,"id"?: string,"is_active"?: boolean,"is_sample"?: boolean,"location": string,"logo_url"?: string | null,"name": string,"owner_id": string,"primary_category": string,"products_services": string,"service_areas"?: (string)[],"subcategory"?: string | null,"updated_at"?: string,"website_url"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"description"?: string,"enquiry_method"?: Database["public"]['Enums']["contact_method"] | null,"enquiry_value"?: string | null,"id"?: string,"is_active"?: boolean,"is_sample"?: boolean,"location"?: string,"logo_url"?: string | null,"name"?: string,"owner_id"?: string,"primary_category"?: string,"products_services"?: string,"service_areas"?: (string)[],"subcategory"?: string | null,"updated_at"?: string,"website_url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "business_profiles_owner_id_fkey"
+      columns: ["owner_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "business_profiles_primary_category_fkey"
+      columns: ["primary_category"]
+isOneToOne: false
+      referencedRelation: "business_categories"
+      referencedColumns: ["slug"]
+    }
+                  ]
+                },"campaign_community_approvals": {
+                  Row: {
+                    "campaign_id": string,"community_id": string,"created_at": string,"decision_reason": string | null,"id": string,"relevance_reason": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"status": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "campaign_id": string,"community_id": string,"created_at"?: string,"decision_reason"?: string | null,"id"?: string,"relevance_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "campaign_id"?: string,"community_id"?: string,"created_at"?: string,"decision_reason"?: string | null,"id"?: string,"relevance_reason"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"status"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "campaign_community_approvals_campaign_id_fkey"
+      columns: ["campaign_id"]
+isOneToOne: false
+      referencedRelation: "promotion_campaigns"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "campaign_community_approvals_community_id_fkey"
+      columns: ["community_id"]
+isOneToOne: false
+      referencedRelation: "communities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "campaign_community_approvals_reviewed_by_fkey"
+      columns: ["reviewed_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"categories": {
                   Row: {
                     "icon": string,"label": string,"slug": string,"sort_order": number
                   }
@@ -54,6 +140,26 @@ export type Database = {
       columns: ["created_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"community_promotion_configs": {
+                  Row: {
+                    "allowed_categories": (string)[] | null,"community_id": string,"default_audience_segments": (string)[],"max_campaign_impressions_per_day": number,"max_impressions_per_day": number,"min_organic_gap": number,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "allowed_categories"?: (string)[] | null,"community_id": string,"default_audience_segments"?: (string)[],"max_campaign_impressions_per_day"?: number,"max_impressions_per_day"?: number,"min_organic_gap"?: number,"updated_at"?: string
+                  }
+                  Update: {
+                    "allowed_categories"?: (string)[] | null,"community_id"?: string,"default_audience_segments"?: (string)[],"max_campaign_impressions_per_day"?: number,"max_impressions_per_day"?: number,"min_organic_gap"?: number,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "community_promotion_configs_community_id_fkey"
+      columns: ["community_id"]
+isOneToOne: true
+      referencedRelation: "communities"
       referencedColumns: ["id"]
     }
                   ]
@@ -191,6 +297,52 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"member_campaign_dismissals": {
+                  Row: {
+                    "campaign_id": string,"created_at": string,"reason": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "campaign_id": string,"created_at"?: string,"reason": string,"user_id": string
+                  }
+                  Update: {
+                    "campaign_id"?: string,"created_at"?: string,"reason"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_campaign_dismissals_campaign_id_fkey"
+      columns: ["campaign_id"]
+isOneToOne: false
+      referencedRelation: "promotion_campaigns"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "member_campaign_dismissals_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"member_promotion_preferences": {
+                  Row: {
+                    "promotions_enabled": boolean,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "promotions_enabled"?: boolean,"updated_at"?: string,"user_id": string
+                  }
+                  Update: {
+                    "promotions_enabled"?: boolean,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "member_promotion_preferences_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"memberships": {
                   Row: {
                     "community_id": string,"discoverable_externally": boolean,"joined_at": string,"role": Database["public"]['Enums']["membership_role"],"user_id": string
@@ -214,6 +366,32 @@ isOneToOne: false
       columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"moderation_actions": {
+                  Row: {
+                    "action": string,"actor_id": string | null,"community_id": string,"created_at": string,"id": number,"target_id": string,"target_type": Database["public"]['Enums']["report_target"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"actor_id"?: string | null,"community_id": string,"created_at"?: string,"id"?: never,"target_id": string,"target_type": Database["public"]['Enums']["report_target"]
+                  }
+                  Update: {
+                    "action"?: string,"actor_id"?: string | null,"community_id"?: string,"created_at"?: string,"id"?: never,"target_id"?: string,"target_type"?: Database["public"]['Enums']["report_target"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "moderation_actions_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "moderation_actions_community_id_fkey"
+      columns: ["community_id"]
+isOneToOne: false
+      referencedRelation: "communities"
       referencedColumns: ["id"]
     }
                   ]
@@ -277,6 +455,96 @@ isOneToOne: true
                   Relationships: [
 
                   ]
+                },"promotion_campaigns": {
+                  Row: {
+                    "audience_segments": (string)[],"business_id": string,"created_at": string,"creative_url": string | null,"description": string,"destination_type": string,"destination_url": string,"end_date": string,"geo_targeting": (string)[],"headline": string,"id": string,"interest_tags": (string)[],"internal_name": string,"is_sample": boolean,"offer_text": string | null,"primary_category": string,"promoted_item": string,"requires_geo_match": boolean,"service_area": string | null,"start_date": string,"status": string,"subcategory": string | null,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "audience_segments"?: (string)[],"business_id": string,"created_at"?: string,"creative_url"?: string | null,"description": string,"destination_type": string,"destination_url": string,"end_date": string,"geo_targeting"?: (string)[],"headline": string,"id"?: string,"interest_tags"?: (string)[],"internal_name": string,"is_sample"?: boolean,"offer_text"?: string | null,"primary_category": string,"promoted_item": string,"requires_geo_match"?: boolean,"service_area"?: string | null,"start_date": string,"status"?: string,"subcategory"?: string | null,"updated_at"?: string
+                  }
+                  Update: {
+                    "audience_segments"?: (string)[],"business_id"?: string,"created_at"?: string,"creative_url"?: string | null,"description"?: string,"destination_type"?: string,"destination_url"?: string,"end_date"?: string,"geo_targeting"?: (string)[],"headline"?: string,"id"?: string,"interest_tags"?: (string)[],"internal_name"?: string,"is_sample"?: boolean,"offer_text"?: string | null,"primary_category"?: string,"promoted_item"?: string,"requires_geo_match"?: boolean,"service_area"?: string | null,"start_date"?: string,"status"?: string,"subcategory"?: string | null,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "promotion_campaigns_business_id_fkey"
+      columns: ["business_id"]
+isOneToOne: false
+      referencedRelation: "business_profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "promotion_campaigns_primary_category_fkey"
+      columns: ["primary_category"]
+isOneToOne: false
+      referencedRelation: "business_categories"
+      referencedColumns: ["slug"]
+    }
+                  ]
+                },"promotion_clicks": {
+                  Row: {
+                    "campaign_id": string,"community_id": string,"created_at": string,"id": string,"is_demo": boolean,"viewer_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "campaign_id": string,"community_id": string,"created_at"?: string,"id"?: string,"is_demo"?: boolean,"viewer_id": string
+                  }
+                  Update: {
+                    "campaign_id"?: string,"community_id"?: string,"created_at"?: string,"id"?: string,"is_demo"?: boolean,"viewer_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "promotion_clicks_campaign_id_fkey"
+      columns: ["campaign_id"]
+isOneToOne: false
+      referencedRelation: "promotion_campaigns"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "promotion_clicks_community_id_fkey"
+      columns: ["community_id"]
+isOneToOne: false
+      referencedRelation: "communities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "promotion_clicks_viewer_id_fkey"
+      columns: ["viewer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"promotion_impressions": {
+                  Row: {
+                    "campaign_id": string,"community_id": string,"created_at": string,"id": string,"impression_date": string,"is_demo": boolean,"viewer_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "campaign_id": string,"community_id": string,"created_at"?: string,"id"?: string,"impression_date"?: string,"is_demo"?: boolean,"viewer_id": string
+                  }
+                  Update: {
+                    "campaign_id"?: string,"community_id"?: string,"created_at"?: string,"id"?: string,"impression_date"?: string,"is_demo"?: boolean,"viewer_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "promotion_impressions_campaign_id_fkey"
+      columns: ["campaign_id"]
+isOneToOne: false
+      referencedRelation: "promotion_campaigns"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "promotion_impressions_community_id_fkey"
+      columns: ["community_id"]
+isOneToOne: false
+      referencedRelation: "communities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "promotion_impressions_viewer_id_fkey"
+      columns: ["viewer_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"replies": {
                   Row: {
                     "author_id": string | null,"body": string,"created_at": string,"edited_at": string | null,"ext_area": string | null,"ext_name": string | null,"ext_trade": string | null,"id": string,"is_hidden": boolean,"is_simulated": boolean,"kind": Database["public"]['Enums']["reply_kind"],"offering_id": string | null,"recommended_user_id": string | null,"request_id": string,"search_vector": unknown
@@ -312,6 +580,38 @@ isOneToOne: false
       columns: ["request_id"]
 isOneToOne: false
       referencedRelation: "requests"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reports": {
+                  Row: {
+                    "community_id": string,"created_at": string,"details": string | null,"id": string,"reason": Database["public"]['Enums']["report_reason"],"reporter_id": string | null,"resolved_at": string | null,"resolved_by": string | null,"status": Database["public"]['Enums']["report_status"],"target_id": string,"target_type": Database["public"]['Enums']["report_target"]
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "community_id": string,"created_at"?: string,"details"?: string | null,"id"?: string,"reason": Database["public"]['Enums']["report_reason"],"reporter_id"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"target_id": string,"target_type": Database["public"]['Enums']["report_target"]
+                  }
+                  Update: {
+                    "community_id"?: string,"created_at"?: string,"details"?: string | null,"id"?: string,"reason"?: Database["public"]['Enums']["report_reason"],"reporter_id"?: string | null,"resolved_at"?: string | null,"resolved_by"?: string | null,"status"?: Database["public"]['Enums']["report_status"],"target_id"?: string,"target_type"?: Database["public"]['Enums']["report_target"]
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reports_community_id_fkey"
+      columns: ["community_id"]
+isOneToOne: false
+      referencedRelation: "communities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_reporter_id_fkey"
+      columns: ["reporter_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_resolved_by_fkey"
+      columns: ["resolved_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -362,6 +662,31 @@ isOneToOne: false
             "block_member":
 { Args: { "p_user": string }; Returns: undefined
                            },
+"business_campaign_analytics":
+{ Args: { "p_business": string }; Returns: {
+              "approval_status": string,"campaign_id": string,"campaign_status": string,"clicks": number,"community_id": string,"community_name": string,"end_date": string,"headline": string,"impressions": number,"internal_name": string,"is_demo": boolean,"start_date": string
+            }[]
+                           },
+"community_hidden_content":
+{ Args: { "p_community": string }; Returns: {
+              "author_name": string,"body": string,"content_id": string,"content_type": Database["public"]['Enums']["report_target"],"reply_kind": Database["public"]['Enums']["reply_kind"],"request_hidden": boolean,"request_id": string,"request_title": string
+            }[]
+                           },
+"community_moderation_log":
+{ Args: { "p_community": string }; Returns: {
+              "action": string,"actor_name": string,"target_type": Database["public"]['Enums']["report_target"],"when_label": string
+            }[]
+                           },
+"community_promotion_reviews":
+{ Args: { "p_community": string }; Returns: {
+              "approval_id": string,"approval_status": string,"audience_segments": (string)[],"business_description": string,"business_id": string,"business_is_sample": boolean,"business_location": string,"business_logo_url": string,"business_name": string,"business_products_services": string,"business_service_areas": (string)[],"business_website_url": string,"campaign_id": string,"campaign_status": string,"category_label": string,"category_policy_note": string,"category_review_level": string,"creative_url": string,"decision_reason": string,"description": string,"destination_type": string,"destination_url": string,"end_date": string,"geo_targeting": (string)[],"headline": string,"interest_tags": (string)[],"internal_name": string,"offer_text": string,"primary_category": string,"promoted_item": string,"relevance_reason": string,"requires_geo_match": boolean,"reviewed_at": string,"service_area": string,"start_date": string,"subcategory": string
+            }[]
+                           },
+"community_reports":
+{ Args: { "p_community": string,"p_open"?: boolean }; Returns: {
+              "closed_when": string,"details": string,"open_reports_on_target": number,"reason": Database["public"]['Enums']["report_reason"],"report_id": string,"reported_when": string,"status": Database["public"]['Enums']["report_status"],"target_excerpt": string,"target_hidden": boolean,"target_id": string,"target_person_id": string,"target_person_is_admin": boolean,"target_person_is_member": boolean,"target_person_name": string,"target_request_id": string,"target_title": string,"target_type": Database["public"]['Enums']["report_target"]
+            }[]
+                           },
 "connection_contacts":
 { Args: { "p_users": (string)[] }; Returns: {
               "method": Database["public"]['Enums']["contact_method"],"user_id": string,"value": string
@@ -389,6 +714,11 @@ isOneToOne: false
 "demo_sample_reply":
 { Args: { "p_request": string }; Returns: string
                            },
+"eligible_home_promotions":
+{ Args: { "p_community": string,"p_today"?: string }; Returns: {
+              "business_id": string,"business_logo_url": string,"business_name": string,"campaign_id": string,"category_label": string,"category_slug": string,"creative_url": string,"description": string,"destination_type": string,"destination_url": string,"headline": string,"is_sample": boolean,"match_reason": string,"offer_text": string,"promoted_item": string,"service_area": string
+            }[]
+                           },
 "helped_neighbours":
 { Args: { "p_user": string }; Returns: number
                            },
@@ -405,11 +735,29 @@ isOneToOne: false
               "category_slug": string,"community_name": string,"is_sample": boolean
             }[]
                            },
+"record_promotion_click":
+{ Args: { "p_campaign": string,"p_community": string }; Returns: string
+                           },
+"record_promotion_impression":
+{ Args: { "p_campaign": string,"p_community": string,"p_today"?: string }; Returns: boolean
+                           },
 "remove_connection":
 { Args: { "p_user": string }; Returns: Database["public"]['Enums']["connection_status"]
                            },
+"remove_member":
+{ Args: { "p_community": string,"p_user": string }; Returns: undefined
+                           },
+"report_content":
+{ Args: { "p_community"?: string,"p_details"?: string,"p_reason": string,"p_target": string,"p_type": string }; Returns: undefined
+                           },
+"resolve_report":
+{ Args: { "p_dismiss"?: boolean,"p_report": string }; Returns: undefined
+                           },
 "respond_connection_request":
 { Args: { "p_accept": boolean,"p_request": string }; Returns: Database["public"]['Enums']["connection_status"]
+                           },
+"review_campaign_approval":
+{ Args: { "p_approval": string,"p_decision": string,"p_reason"?: string }; Returns: string
                            },
 "search_knowledge":
 { Args: { "p_community"?: string,"p_exclude"?: string,"p_groups": (string)[],"p_limit"?: number }; Returns: {
@@ -431,6 +779,9 @@ isOneToOne: false
               "outcome": string,"request_id": string
             }[]
                            },
+"set_content_hidden":
+{ Args: { "p_hidden": boolean,"p_target": string,"p_type": string }; Returns: undefined
+                           },
 "unblock_member":
 { Args: { "p_user": string }; Returns: undefined
                            },
@@ -439,7 +790,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "connection_status": "pending"|"accepted"|"declined"|"withdrawn"|"removed","contact_method": "whatsapp"|"phone"|"email","discovery_policy": "off"|"opted_in","membership_role": "admin"|"member","offering_kind": "skill"|"service"|"product"|"interest","offering_visibility": "community"|"external"|"hidden","reply_kind": "answer"|"recommend"|"offer","request_status": "open"|"solved"
+            "connection_status": "pending"|"accepted"|"declined"|"withdrawn"|"removed","contact_method": "whatsapp"|"phone"|"email","discovery_policy": "off"|"opted_in","membership_role": "admin"|"member","offering_kind": "skill"|"service"|"product"|"interest","offering_visibility": "community"|"external"|"hidden","reply_kind": "answer"|"recommend"|"offer","report_reason": "spam"|"harassment"|"private_info"|"scam"|"inappropriate"|"other","report_status": "open"|"resolved"|"dismissed","report_target": "request"|"reply"|"profile","request_status": "open"|"solved"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -559,7 +910,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "connection_status": ["pending", "accepted", "declined", "withdrawn", "removed"],"contact_method": ["whatsapp", "phone", "email"],"discovery_policy": ["off", "opted_in"],"membership_role": ["admin", "member"],"offering_kind": ["skill", "service", "product", "interest"],"offering_visibility": ["community", "external", "hidden"],"reply_kind": ["answer", "recommend", "offer"],"request_status": ["open", "solved"]
+            "connection_status": ["pending", "accepted", "declined", "withdrawn", "removed"],"contact_method": ["whatsapp", "phone", "email"],"discovery_policy": ["off", "opted_in"],"membership_role": ["admin", "member"],"offering_kind": ["skill", "service", "product", "interest"],"offering_visibility": ["community", "external", "hidden"],"reply_kind": ["answer", "recommend", "offer"],"report_reason": ["spam", "harassment", "private_info", "scam", "inappropriate", "other"],"report_status": ["open", "resolved", "dismissed"],"report_target": ["request", "reply", "profile"],"request_status": ["open", "solved"]
           }
         }
 } as const
