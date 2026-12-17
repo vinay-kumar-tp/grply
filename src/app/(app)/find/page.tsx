@@ -158,15 +158,21 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
               <Suspense key={`across:${query}`} fallback={<LoadingList label="Loading community discovery" />}>
                 <AcrossResults
                   query={query}
-                  isGuest={viewer.isGuest}
+                  viewer={viewer}
                   sourceCommunityId={viewer.current.id}
+                  isGuest={viewer.isGuest}
                   preview
                 />
               </Suspense>
             </div>
           ) : tab === "beyond" ? (
             <Suspense key={`beyond:${query}`} fallback={<LoadingList label="Loading community discovery" />}>
-              <AcrossResults query={query} isGuest={viewer.isGuest} sourceCommunityId={viewer.current.id} />
+              <AcrossResults
+                query={query}
+                viewer={viewer}
+                sourceCommunityId={viewer.current.id}
+                isGuest={viewer.isGuest}
+              />
             </Suspense>
           ) : tab === "people" ? (
             <Suspense key={`people:${query}:${page}`} fallback={<LoadingList label="Finding neighbours" />}>
@@ -289,13 +295,15 @@ async function SponsoredResults({
 
 async function AcrossResults({
   query,
-  isGuest,
+  viewer,
   sourceCommunityId,
+  isGuest,
   preview = false,
 }: {
   query: string;
-  isGuest: boolean;
+  viewer: Viewer;
   sourceCommunityId: string;
+  isGuest: boolean;
   preview?: boolean;
 }) {
   if (preview) {
@@ -342,11 +350,15 @@ async function AcrossResults({
           const quote = await getDiscoveryUnlockQuote(request.request_id);
           const profiles =
             quote.state === "unlocked" ? await getUnlockedDiscoveryProfiles(request.request_id) : [];
-          return [request.request_id, { quote, profiles, loadError: false }] as const;
+          const connectionStates =
+            quote.state === "unlocked"
+              ? Object.fromEntries(await getConnectionStates(viewer, profiles.map((profile) => profile.candidate_id)))
+              : {};
+          return [request.request_id, { quote, profiles, connectionStates, loadError: false }] as const;
         } catch {
           return [
             request.request_id,
-            { quote: null, profiles: [], loadError: true } satisfies DiscoveryUnlockPanelData,
+            { quote: null, profiles: [], connectionStates: {}, loadError: true } satisfies DiscoveryUnlockPanelData,
           ] as const;
         }
       }),

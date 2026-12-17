@@ -231,6 +231,7 @@ function MyRequestCard({
           requestId={request.request_id}
           quote={unlockData?.quote ?? null}
           profiles={unlockData?.profiles ?? []}
+          connectionStates={unlockData?.connectionStates ?? {}}
           loadError={!unlockData || unlockData.loadError}
         />
       )}

@@ -7,6 +7,8 @@ import { Avatar } from "@/components/ui/avatar";
 import { SampleBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { OfferingChip } from "@/components/ui/chip";
+import { ConnectButton } from "@/components/connections/connect-button";
+import type { ConnectionState } from "@/lib/connections/rules";
 import type { DiscoveryUnlockQuote, UnlockedDiscoveryProfile } from "@/lib/discovery/types";
 
 const initialState: DiscoveryUnlockActionState = { status: "idle" };
@@ -23,11 +25,13 @@ export function DiscoveryUnlockPanel({
   requestId,
   quote,
   profiles,
+  connectionStates,
   loadError = false,
 }: {
   requestId: string;
   quote: DiscoveryUnlockQuote | null;
   profiles: UnlockedDiscoveryProfile[];
+  connectionStates: Record<string, ConnectionState>;
   loadError?: boolean;
 }) {
   const [state, setState] = useState(initialState);
@@ -111,7 +115,7 @@ export function DiscoveryUnlockPanel({
           )}
           <ul className="mt-3 flex flex-col gap-3">
             {profiles.map((profile, index) => (
-              <li key={`${profile.display_name}-${profile.offering_label}-${index}`}>
+              <li key={`${profile.candidate_id}-${profile.offering_id}-${index}`}>
                 <article className="flex gap-3 rounded-xl border border-line bg-surface p-3.5 sm:gap-4 sm:p-4">
                   <Avatar name={profile.display_name} src={profile.avatar_url} size="lg" />
                   <div className="min-w-0 flex-1">
@@ -125,6 +129,16 @@ export function DiscoveryUnlockPanel({
                       <Sparkles aria-hidden className="mt-0.5 size-3.5 shrink-0 text-primary-600" />
                       {profile.match_reason}
                     </p>
+                    <ConnectButton
+                      person={{ id: profile.candidate_id, name: profile.display_name }}
+                      offering={{ id: profile.offering_id, label: profile.offering_label }}
+                      discoveryRequestId={requestId}
+                      state={connectionStates[profile.candidate_id] ?? { kind: "none" }}
+                      explainUnavailable
+                      label="Request connection"
+                      size="sm"
+                      className="mt-3"
+                    />
                   </div>
                 </article>
               </li>

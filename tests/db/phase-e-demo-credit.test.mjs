@@ -213,6 +213,11 @@ serialTest('charges once, returns only eligible profiles after unlock, and never
   ])
   const disclosed = await results(f.users.requester, request)
   assert.equal(disclosed.length, 1)
+  const [candidateOffering] = await asTrusted(null, () =>
+    q(`select id from public.offerings where user_id = $1`, [f.users.candidate]),
+  )
+  assert.equal(disclosed[0].candidate_id, f.users.candidate)
+  assert.equal(disclosed[0].offering_id, candidateOffering.id)
   assert.deepEqual(
     {
       display_name: disclosed[0].display_name,
@@ -235,8 +240,8 @@ serialTest('charges once, returns only eligible profiles after unlock, and never
   )
   assert.match(disclosed[0].match_reason, /startup/i)
   assert.deepEqual(Object.keys(disclosed[0]).sort(), [
-    'avatar_url', 'display_name', 'headline', 'locality', 'match_reason', 'network_familiarity', 'offering_kind',
-    'offering_label',
+    'avatar_url', 'candidate_id', 'display_name', 'headline', 'locality', 'match_reason', 'network_familiarity',
+    'offering_id', 'offering_kind', 'offering_label',
   ])
   assert.equal(JSON.stringify(disclosed).includes('+91 98450 12345'), false)
 

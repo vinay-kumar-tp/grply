@@ -41,6 +41,7 @@ export async function sendConnectionRequest(_prev: SendState, formData: FormData
     // sender must be able to see, and be by (or recommend) the person asked.
     p_request: idFrom(formData, "request") ?? undefined,
     p_reply: idFrom(formData, "reply") ?? undefined,
+    p_discovery_request: idFrom(formData, "discoveryRequest") ?? undefined,
   });
   if (error) {
     const code = refusalFrom(error.message);

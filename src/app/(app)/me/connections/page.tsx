@@ -219,7 +219,13 @@ async function Connected({
                 showTime={false}
                 actions={
                   <>
-                    <SharedContact contact={item.contact} name={item.person.name} isSample={item.person.isSample} className="w-full" />
+                    <SharedContact
+                      contact={item.contact}
+                      name={item.person.name}
+                      isSample={item.person.isSample}
+                      crossCommunity={item.crossCommunity}
+                      className="w-full"
+                    />
                     <RemoveConnectionButton userId={item.person.id} name={item.person.name} />
                   </>
                 }

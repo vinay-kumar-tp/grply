@@ -17,11 +17,13 @@ export function SharedContact({
   contact,
   name,
   isSample = false,
+  crossCommunity = false,
   className,
 }: {
   contact: { method: ContactMethod; value: string } | null;
   name: string;
   isSample?: boolean;
+  crossCommunity?: boolean;
   className?: string;
 }) {
   const firstName = name.split(" ")[0];
@@ -39,7 +41,9 @@ export function SharedContact({
     return (
       <p className={cn("flex items-start gap-2 rounded-xl bg-paper px-3.5 py-2.5 text-sm text-ink-muted", className)}>
         <LockKeyhole aria-hidden className="mt-0.5 size-4 shrink-0" />
-        <span>{firstName} hasn&apos;t shared a contact method with connections yet.</span>
+        <span>
+          {crossCommunity ? "WhatsApp not shared." : `${firstName} hasn't shared a contact method with connections yet.`}
+        </span>
       </p>
     );
   }

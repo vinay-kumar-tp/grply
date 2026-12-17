@@ -1,4 +1,5 @@
 import type { Database } from "@/lib/supabase/database.types";
+import type { ConnectionState } from "@/lib/connections/rules";
 
 export type DiscoveryRequestStatus = Database["public"]["Enums"]["discovery_request_status"];
 export type DiscoveryDestination = Database["public"]["Functions"]["list_discovery_destination_communities"]["Returns"][number];
@@ -23,5 +24,6 @@ export type UnlockedDiscoveryProfile =
 export type DiscoveryUnlockPanelData = {
   quote: DiscoveryUnlockQuote | null;
   profiles: UnlockedDiscoveryProfile[];
+  connectionStates: Record<string, ConnectionState>;
   loadError: boolean;
 };

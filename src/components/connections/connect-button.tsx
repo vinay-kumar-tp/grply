@@ -16,6 +16,8 @@ type Props = {
   offering?: { id: string; label: string } | null;
   /** The request and reply that led here (verified again by the database). */
   context?: { requestId: string; replyId: string; title: string } | null;
+  /** Approved discovery request for an unlocked cross-community result. */
+  discoveryRequestId?: string | null;
   /** Override the visible label, e.g. "Connect with Chitra" on a reply. */
   label?: string;
   /** Quieter style where Connect sits beside other actions (reply cards). */
@@ -36,6 +38,7 @@ export function ConnectButton({
   state,
   offering = null,
   context = null,
+  discoveryRequestId = null,
   communityId = null,
   size = "md",
   className,
@@ -135,6 +138,7 @@ export function ConnectButton({
             firstName={firstName}
             offering={offering}
             context={context}
+            discoveryRequestId={discoveryRequestId}
             communityId={communityId}
             close={() => dialog.current?.close()}
           />
@@ -149,6 +153,7 @@ function ConnectForm({
   firstName,
   offering,
   context,
+  discoveryRequestId,
   communityId,
   close,
 }: {
@@ -156,6 +161,7 @@ function ConnectForm({
   firstName: string;
   offering: { id: string; label: string } | null;
   context: { requestId: string; replyId: string; title: string } | null;
+  discoveryRequestId: string | null;
   communityId: string | null;
   close: () => void;
 }) {
@@ -212,6 +218,7 @@ function ConnectForm({
           <input type="hidden" name="reply" value={context.replyId} />
         </>
       )}
+      {discoveryRequestId && <input type="hidden" name="discoveryRequest" value={discoveryRequestId} />}
       {communityId && <input type="hidden" name="community" value={communityId} />}
 
       <div>

@@ -299,9 +299,46 @@ test('a request sent before the other person joined R can\'t be accepted once th
   const { request_id } = await send(U.x, U.z) // both in O; z not in R yet
   await q(`insert into public.memberships (community_id, user_id) values ($1, $2)`, [C.r, U.z])
   await assert.rejects(respond(U.z, request_id), /not_pending/)
-  // Declining is always allowed.
-  await respond(U.z, request_id, false)
+  await assert.rejects(respond(U.z, request_id, false), /not_pending/)
+  assert.equal(await status(request_id), 'withdrawn')
   await q(`delete from public.memberships where community_id = $1 and user_id = $2`, [C.r, U.z])
+})
+
+test('a later community join ends an existing connection to a member removed from that community', async () => {
+  assert.equal(await status(conn.o1), 'accepted')
+  assert.deepEqual(await contacts(U.x, [U.o1]), ['+91 98450 44444'])
+
+  await as(U.o1, () => q(`select public.join_community('SAFER001')`))
+
+  assert.equal(await status(conn.o1), 'withdrawn')
+  assert.deepEqual(await contacts(U.x, [U.o1]), [])
+  assert.deepEqual(await contacts(U.o1, [U.x]), [])
+  await assert.rejects(send(U.x, U.o1), /not_available/)
+  await asTrusted(null, () =>
+    q(`delete from public.memberships where community_id = $1 and user_id = $2`, [C.r, U.o1]),
+  )
+})
+
+test('removed members cannot rejoin by RPC or direct membership write; reinstatement is team-only', async () => {
+  await assert.rejects(
+    as(U.x, () => q(`select public.join_community('SAFER001')`)),
+    /can't join this community/,
+  )
+  await assert.rejects(
+    as(U.x, () => q(`select public.join_community('SAFEQ001')`)).then(() =>
+      as(U.x, () => q(`insert into public.memberships (community_id, user_id) values ($1, $2)`, [C.r, U.x])),
+    ),
+    /can't join this community|permission denied/,
+  )
+  await assert.rejects(
+    as(U.x, () => q(`select private.reinstate_member($1, $2)`, [C.r, U.x])),
+    /permission denied/,
+  )
+  assert.equal((await as(U.x, () => q(`select public.join_community('SAFEQ001') as c`)))[0].c, C.q)
+  await assert.rejects(send(U.x, U.r9), /not_available/)
+  await asTrusted(null, () =>
+    q(`delete from public.memberships where community_id = $1 and user_id = $2`, [C.q, U.x]),
+  )
 })
 
 // --- several removals and reinstatement -----------------------------------------------
@@ -314,6 +351,7 @@ test('a second removal adds its own barrier; reinstatement lifts only that commu
   assert.ok((await found(U.x, 'tabla')).includes(U.q1))
 
   assert.equal((await q(`select private.reinstate_member($1, $2) as ok`, [C.r, U.x]))[0].ok, true)
+  assert.deepEqual(await contacts(U.x, [U.f1, U.both]), [], 'team reinstatement does not restore ended contacts')
   assert.ok((await found(U.x, 'tabla')).includes(U.r9), 'R barrier lifted')
   assert.ok((await found(U.r9, 'tabla')).includes(U.x))
   assert.ok(!(await found(U.x, 'tabla')).includes(U.p1), 'P barrier still stands')

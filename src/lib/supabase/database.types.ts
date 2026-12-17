@@ -209,14 +209,14 @@ isOneToOne: true
                   ]
                 },"connection_requests": {
                   Row: {
-                    "context_community_id": string | null,"context_offering_id": string | null,"context_reply_id": string | null,"context_request_id": string | null,"created_at": string,"from_user": string,"id": string,"is_simulated": boolean,"note": string | null,"removed_at": string | null,"removed_by": string | null,"responded_at": string | null,"scope": string,"status": Database["public"]['Enums']["connection_status"],"to_user": string
+                    "context_community_id": string | null,"context_discovery_request_id": string | null,"context_offering_id": string | null,"context_reply_id": string | null,"context_request_id": string | null,"created_at": string,"from_user": string,"id": string,"is_simulated": boolean,"note": string | null,"removed_at": string | null,"removed_by": string | null,"responded_at": string | null,"scope": string,"status": Database["public"]['Enums']["connection_status"],"to_user": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "context_community_id"?: string | null,"context_offering_id"?: string | null,"context_reply_id"?: string | null,"context_request_id"?: string | null,"created_at"?: string,"from_user": string,"id"?: string,"is_simulated"?: boolean,"note"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"responded_at"?: string | null,"scope"?: string,"status"?: Database["public"]['Enums']["connection_status"],"to_user": string
+                    "context_community_id"?: string | null,"context_discovery_request_id"?: string | null,"context_offering_id"?: string | null,"context_reply_id"?: string | null,"context_request_id"?: string | null,"created_at"?: string,"from_user": string,"id"?: string,"is_simulated"?: boolean,"note"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"responded_at"?: string | null,"scope"?: string,"status"?: Database["public"]['Enums']["connection_status"],"to_user": string
                   }
                   Update: {
-                    "context_community_id"?: string | null,"context_offering_id"?: string | null,"context_reply_id"?: string | null,"context_request_id"?: string | null,"created_at"?: string,"from_user"?: string,"id"?: string,"is_simulated"?: boolean,"note"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"responded_at"?: string | null,"scope"?: string,"status"?: Database["public"]['Enums']["connection_status"],"to_user"?: string
+                    "context_community_id"?: string | null,"context_discovery_request_id"?: string | null,"context_offering_id"?: string | null,"context_reply_id"?: string | null,"context_request_id"?: string | null,"created_at"?: string,"from_user"?: string,"id"?: string,"is_simulated"?: boolean,"note"?: string | null,"removed_at"?: string | null,"removed_by"?: string | null,"responded_at"?: string | null,"scope"?: string,"status"?: Database["public"]['Enums']["connection_status"],"to_user"?: string
                   }
                   Relationships: [
                     {
@@ -771,7 +771,7 @@ isOneToOne: false
                            },
 "get_unlocked_discovery_profiles":
 { Args: { "p_request": string }; Returns: {
-              "avatar_url": string | null,"display_name": string,"headline": string | null,"locality": string | null,"match_reason": string,"network_familiarity": string | null,"offering_kind": Database["public"]['Enums']["offering_kind"],"offering_label": string
+              "avatar_url": string | null,"candidate_id": string,"display_name": string,"headline": string | null,"locality": string | null,"match_reason": string,"network_familiarity": string | null,"offering_id": string,"offering_kind": Database["public"]['Enums']["offering_kind"],"offering_label": string
             }[]
                            },
 "eligible_home_promotions":
@@ -885,7 +885,7 @@ isOneToOne: false
             }[]
                            },
 "send_connection_request":
-{ Args: { "p_community"?: string,"p_note"?: string,"p_offering"?: string,"p_reply"?: string,"p_request"?: string,"p_to": string }; Returns: {
+{ Args: { "p_community"?: string,"p_discovery_request"?: string,"p_note"?: string,"p_offering"?: string,"p_reply"?: string,"p_request"?: string,"p_to": string }; Returns: {
               "outcome": string,"request_id": string
             }[]
                            },
