@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { categories, type CategorySlug } from "@/components/domain/category-icon";
 import type { OfferingKind } from "@/components/ui/chip";
+import { contactLink } from "@/lib/connections/rules";
 import { getViewer } from "@/lib/data/viewer";
 import { LIMITS, normalise, type OfferingDraft, type Visibility } from "@/lib/people/offerings";
 import { createClient } from "@/lib/supabase/server";
@@ -65,8 +66,11 @@ export async function saveProfile(payload: ProfilePayload, mode: "onboarding" | 
 
   const contactValue = clean(payload.contact?.value, 120);
   const contactMethod = METHODS.find((m) => m === payload.contact?.method);
-  if (contactMethod && contactValue && contactValue.length < 3) {
-    return { ok: false, message: "That contact detail looks too short." };
+  if (contactMethod && contactValue && !contactLink(contactMethod, contactValue)) {
+    return {
+      ok: false,
+      message: contactMethod === "email" ? "Please enter a valid email address." : "Please enter a valid phone number.",
+    };
   }
 
   const supabase = await createClient();
@@ -119,10 +123,29 @@ export async function saveProfile(payload: ProfilePayload, mode: "onboarding" | 
   }
 
   if (typeof payload.promotionsEnabled === "boolean") {
-    const { error } = await supabase
-      .from("member_promotion_preferences")
-      .upsert({ user_id: viewer.id, promotions_enabled: payload.promotionsEnabled });
-    if (error) return { ok: false, message: "We couldn't save your promotion preference. Please try again." };
+    const updatePreference = () =>
+      supabase
+        .from("member_promotion_preferences")
+        .update({ promotions_enabled: payload.promotionsEnabled })
+        .eq("user_id", viewer.id)
+        .select("user_id")
+        .maybeSingle();
+    const { data: updatedPreference, error: updateError } = await updatePreference();
+    if (updateError) return { ok: false, message: "We couldn't save your promotion preference. Please try again." };
+
+    if (!updatedPreference) {
+      const { error: insertError } = await supabase
+        .from("member_promotion_preferences")
+        .insert({ user_id: viewer.id, promotions_enabled: payload.promotionsEnabled });
+      if (insertError?.code === "23505") {
+        const { data: retriedPreference, error: retryError } = await updatePreference();
+        if (retryError || !retriedPreference) {
+          return { ok: false, message: "We couldn't save your promotion preference. Please try again." };
+        }
+      } else if (insertError) {
+        return { ok: false, message: "We couldn't save your promotion preference. Please try again." };
+      }
+    }
   }
 
   redirect(mode === "onboarding" ? "/home?welcome=1" : "/me?saved=1");

@@ -1,13 +1,14 @@
 "use client";
 
 import { BarChart3, Building2, CheckCircle2, Eye, FlaskConical, Info, Pause, Play, Plus, Send, ShieldAlert } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState, type ChangeEvent } from "react";
 import {
   saveBusinessProfile,
   saveCampaign,
   updateCampaignLifecycle,
   type BusinessFormState,
   type CampaignFormState,
+  type PromoActionState,
 } from "@/app/actions/promotions";
 import { SponsoredCard } from "@/components/promotions/sponsored-card";
 import { SampleBadge } from "@/components/ui/badge";
@@ -56,7 +57,7 @@ export function BusinessPortal({
   analytics: CampaignAnalyticsRow[];
   categories: BusinessCategoryInfo[];
   segments: AudienceSegmentInfo[];
-  communities: { id: string; name: string; locality: string | null }[];
+  communities: { id: string; name: string; locality: string | null; isSample: true }[];
 }) {
   const [selectedBusinessId, setSelectedBusinessId] = useState<string>(businesses[0]?.id ?? "new");
   const activeBusiness = businesses.find((b) => b.id === selectedBusinessId) ?? null;
@@ -76,8 +77,8 @@ export function BusinessPortal({
     <div className="flex flex-col gap-6">
       {isGuest && (
         <Notice tone="info" icon={FlaskConical}>
-          <span className="font-semibold">Demo preview:</span> You&apos;re viewing a sample business and simulated
-          performance metrics. Sign in with a real account to create your own business profile and submit promotions.
+          <span className="font-semibold">Sample preview:</span> Sign in with your existing GRPLY account to create a
+          sample business profile and submit promotions to sample communities.
         </Notice>
       )}
 
@@ -230,18 +231,7 @@ export function BusinessPortal({
                             </p>
                           </div>
                           {!isGuest && (c.status === "active" || c.status === "paused") && (
-                            <form action={updateCampaignLifecycle}>
-                              <input type="hidden" name="campaignId" value={c.id} />
-                              <input type="hidden" name="status" value={c.status === "active" ? "paused" : "active"} />
-                              <Button
-                                type="submit"
-                                size="sm"
-                                variant="secondary"
-                                icon={c.status === "active" ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-                              >
-                                {c.status === "active" ? "Pause" : "Resume"}
-                              </Button>
-                            </form>
+                            <CampaignLifecycleForm campaignId={c.id} status={c.status} />
                           )}
                         </div>
 
@@ -287,6 +277,35 @@ export function BusinessPortal({
 
       {tab === "analytics" && (
         <AnalyticsSection rows={visibleAnalytics} />
+      )}
+    </div>
+  );
+}
+
+function CampaignLifecycleForm({ campaignId, status }: { campaignId: string; status: "active" | "paused" }) {
+  const [state, action, pending] = useActionState<PromoActionState, FormData>(updateCampaignLifecycle, {
+    status: "idle",
+  });
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <form action={action}>
+        <input type="hidden" name="campaignId" value={campaignId} />
+        <input type="hidden" name="status" value={status === "active" ? "paused" : "active"} />
+        <Button
+          type="submit"
+          size="sm"
+          variant="secondary"
+          disabled={pending}
+          icon={status === "active" ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+        >
+          {pending ? "Saving..." : status === "active" ? "Pause" : "Resume"}
+        </Button>
+      </form>
+      {state.status === "error" && (
+        <p role="alert" className="max-w-56 text-right text-xs text-danger-700">
+          {state.message}
+        </p>
       )}
     </div>
   );
@@ -473,7 +492,7 @@ function CampaignForm({
   business: BusinessProfile;
   categories: BusinessCategoryInfo[];
   segments: AudienceSegmentInfo[];
-  communities: { id: string; name: string; locality: string | null }[];
+  communities: { id: string; name: string; locality: string | null; isSample: true }[];
   onSaved: () => void;
 }) {
   const [{ today, nextMonth }] = useState(() => {
@@ -487,6 +506,10 @@ function CampaignForm({
   const [headline, setHeadline] = useState("");
   const [description, setDescription] = useState("");
   const [creativeUrl, setCreativeUrl] = useState("");
+  const [localCreativePreview, setLocalCreativePreview] = useState<string | null>(null);
+  const [creativeFileError, setCreativeFileError] = useState<string | null>(null);
+  const localCreativeObjectUrl = useRef<string | null>(null);
+  const localCreativeInput = useRef<HTMLInputElement | null>(null);
   const [promotedItem, setPromotedItem] = useState("");
   const [category, setCategory] = useState(business.primaryCategory);
   const [offerText, setOfferText] = useState("");
@@ -502,6 +525,43 @@ function CampaignForm({
   }, { status: "idle" });
 
   const catInfo = categories.find((c) => c.slug === category);
+
+  useEffect(
+    () => () => {
+      if (localCreativeObjectUrl.current) URL.revokeObjectURL(localCreativeObjectUrl.current);
+    },
+    [],
+  );
+
+  function clearLocalCreativePreview() {
+    if (localCreativeObjectUrl.current) URL.revokeObjectURL(localCreativeObjectUrl.current);
+    localCreativeObjectUrl.current = null;
+    setLocalCreativePreview(null);
+    setCreativeFileError(null);
+    if (localCreativeInput.current) localCreativeInput.current.value = "";
+  }
+
+  function handleCreativeFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    if (!file) return;
+
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      clearLocalCreativePreview();
+      setCreativeFileError("Choose a PNG, JPEG or WebP image.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      clearLocalCreativePreview();
+      setCreativeFileError("Choose an image smaller than 5 MB.");
+      return;
+    }
+
+    if (localCreativeObjectUrl.current) URL.revokeObjectURL(localCreativeObjectUrl.current);
+    const objectUrl = URL.createObjectURL(file);
+    localCreativeObjectUrl.current = objectUrl;
+    setLocalCreativePreview(objectUrl);
+    setCreativeFileError(null);
+  }
 
   return (
     <form action={action} className="flex flex-col gap-5 rounded-3xl border border-line bg-surface p-5 sm:p-6">
@@ -622,7 +682,12 @@ function CampaignForm({
         <Field label="Interest tags" optional hint="Comma-separated (e.g. Maths, Gardening, Cycling)">
           {(props) => <Input {...props} name="interestTags" placeholder="Maths, Coaching, Boards" />}
         </Field>
-        <Field label="Creative image URL" optional error={state.status === "error" ? state.fieldErrors?.creativeUrl : undefined}>
+        <Field
+          label="Creative image URL"
+          optional
+          hint="Optional alternative; this URL is saved with the campaign."
+          error={state.status === "error" ? state.fieldErrors?.creativeUrl : undefined}
+        >
           {(props) => (
             <Input
               {...props}
@@ -634,6 +699,39 @@ function CampaignForm({
           )}
         </Field>
       </div>
+
+      <Field
+        label="Choose a temporary image from this device"
+        optional
+        hint="PNG, JPEG or WebP up to 5 MB. This local preview is not uploaded or saved and disappears when you leave or reload this page."
+        error={creativeFileError ?? undefined}
+      >
+        {(props) => (
+          <input
+            {...props}
+            ref={localCreativeInput}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            onChange={handleCreativeFileChange}
+            className="block w-full text-sm text-ink-muted file:mr-3 file:rounded-full file:border-0 file:bg-primary-50 file:px-4 file:py-2 file:font-semibold file:text-primary-700 hover:file:bg-primary-100"
+          />
+        )}
+      </Field>
+      {localCreativePreview && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-primary-50 px-3.5 py-2.5 text-sm text-primary-800">
+          <span className="inline-flex items-center gap-2">
+            <Info aria-hidden className="size-4 shrink-0" />
+            Temporary local preview selected; it will not be saved with the campaign.
+          </span>
+          <button
+            type="button"
+            onClick={clearLocalCreativePreview}
+            className="min-h-9 rounded-full px-3 font-semibold hover:bg-primary-100"
+          >
+            Remove
+          </button>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-3">
         <Field label="Service area" optional>
@@ -710,7 +808,7 @@ function CampaignForm({
       <div>
         <p className="mb-2 text-sm font-semibold text-ink">Communities to approach</p>
         {communities.length === 0 ? (
-          <p className="text-sm text-ink-muted">Join a real community first to submit promotions to its admins.</p>
+          <p className="text-sm text-ink-muted">No sample communities are available for this prototype right now.</p>
         ) : (
           <div className="flex flex-wrap gap-2">
             {communities.map((c) => (
@@ -723,6 +821,7 @@ function CampaignForm({
                   {c.name}
                   {c.locality ? ` (${c.locality})` : ""}
                 </span>
+                <SampleBadge />
               </label>
             ))}
           </div>
@@ -745,15 +844,16 @@ function CampaignForm({
       {showPreview && (
         <div className="rounded-2xl bg-paper p-4">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-subtle">
-            Preview as members will see it
+            Sample preview for community members
           </p>
           <SponsoredCard
             preview
+            isSample
             businessName={business.name}
             businessLogoUrl={business.logoUrl}
             headline={headline || "Your promotional headline"}
             description={description || "Your promotional description appears here."}
-            creativeUrl={creativeUrl || null}
+            creativeUrl={localCreativePreview || creativeUrl || null}
             promotedItem={promotedItem || business.productsServices}
             categoryLabel={catInfo?.label ?? category}
             offerText={offerText || null}

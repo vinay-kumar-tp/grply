@@ -46,6 +46,17 @@ async function as(userId, fn) {
     await db.query(`select set_config('request.jwt.claims', '', false)`)
   }
 }
+async function asTrusted(userId, fn) {
+  const claims = userId ? JSON.stringify({ sub: userId, role: 'authenticated' }) : ''
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [claims])
+  await db.exec('set role postgres')
+  try {
+    return await fn()
+  } finally {
+    await db.exec('reset role')
+    await db.query(`select set_config('request.jwt.claims', '', false)`)
+  }
+}
 
 const rows = async (sql, params) => (await db.query(sql, params)).rows
 
@@ -161,11 +172,16 @@ test('outsiders cannot read another community\'s offerings directly', async () =
 // must take part). Banyan, Alice's community, has discovery off until its
 // admin (Alice) turns it on.
 const external = (who, term) =>
-  as(who, () => rows(`select user_id, display_name, offering_label, other_offerings, community_name from public.search_people_external($1)`, [[term]]))
+  asTrusted(who, () => rows(`select user_id, display_name, offering_label, other_offerings, community_name from public.search_people_external($1)`, [[term]]))
 const setBanyan = (policy) =>
   as(U.alice, () => db.query(`update public.communities set discovery_policy = $1 where id = $2`, [policy, C.banyan]))
 
-test('external search needs community permission AND member consent', async () => {
+test('legacy external matching still enforces community permission AND member consent', async () => {
+  await assert.rejects(
+    as(U.alice, () => rows(`select * from public.search_people_external(array['photography'])`)),
+    /permission denied/,
+    'authenticated clients cannot access external profiles before the approval flow exists',
+  )
   assert.deepEqual(await external(U.alice, 'photography'), [], "Alice's own community doesn't take part: she can't search others")
   await setBanyan('opted_in')
   const results = await external(U.alice, 'photography')
@@ -400,6 +416,7 @@ test('policy helpers are not exposed as public API functions', async () => {
       'business_campaign_analytics',
       'community_hidden_content',
       'community_moderation_log',
+      'community_network_familiarity',
       'community_promotion_reviews',
       'community_reports',
       'connection_contacts',
@@ -409,25 +426,40 @@ test('policy helpers are not exposed as public API functions', async () => {
       'demo_sample_connection_response',
       'demo_sample_helpful',
       'demo_sample_reply',
+      'discovery_match_available',
       'eligible_home_promotions',
+      'eligible_sample_home_promotions',
+      'eligible_sample_search_promotions',
+      'get_discovery_unlock_quote',
+      'get_unlocked_discovery_profiles',
       'helped_neighbours',
       'join_community',
+      'list_community_discovery_requests',
+      'list_discovery_destination_communities',
+      'my_community_discovery_requests',
+      'my_promotion_impressions_today',
       'preview_community',
       'preview_request',
       'record_promotion_click',
       'record_promotion_impression',
+      'record_sample_search_promotion_impression',
       'remove_connection',
       'remove_member',
       'report_content',
       'resolve_report',
       'respond_connection_request',
       'review_campaign_approval',
+      'review_community_discovery_request',
+      'revise_community_discovery_request',
+      'sample_community_directory',
       'search_knowledge',
       'search_people',
       'search_people_external',
       'send_connection_request',
       'set_content_hidden',
+      'submit_community_discovery_request',
       'unblock_member',
+      'unlock_community_discovery_request',
       'withdraw_connection_request',
     ],
     'only the intended RPCs live in the API-exposed schema',

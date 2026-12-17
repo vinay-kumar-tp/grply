@@ -46,9 +46,20 @@ async function as(userId, fn) {
     await db.query(`select set_config('request.jwt.claims', '', false)`)
   }
 }
+async function asTrusted(userId, fn) {
+  const claims = userId ? JSON.stringify({ sub: userId, role: 'authenticated' }) : ''
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [claims])
+  await db.exec('set role postgres')
+  try {
+    return await fn()
+  } finally {
+    await db.exec('reset role')
+    await db.query(`select set_config('request.jwt.claims', '', false)`)
+  }
+}
 const q = async (sql, params) => (await db.query(sql, params)).rows
 const search = (who, groups, limit = null) =>
-  as(who, () => q(`select * from public.search_people_external($1, coalesce($2, 30))`, [groups, limit]))
+  asTrusted(who, () => q(`select * from public.search_people_external($1, coalesce($2, 30))`, [groups, limit]))
 const ids = (rows) => rows.map((r) => r.user_id)
 const send = async (from, to, extra = {}) =>
   (await as(from, () => q(`select * from public.send_connection_request($1, $2, null, $3)`, [to, extra.note ?? null, extra.offering ?? null])))[0]
@@ -102,6 +113,12 @@ before(async () => {
     insert into public.profile_contacts (user_id, method, value, share_with_connections) values
       ('${U.bala}', 'whatsapp', '+91 98450 70707', true);
   `)
+  await q(
+    `insert into public.connection_requests
+     (from_user, to_user, context_offering_id, scope)
+     values ($1, $2, $3, 'cross_community')`,
+    [U.asha, U.bala, id(201)],
+  )
 })
 
 // --- community permission --------------------------------------------------------------
@@ -195,7 +212,7 @@ test('finds opted-in people elsewhere by what they offer, typos included, or by 
 test('your own communities\' members are not "elsewhere"', async () => {
   assert.ok(!ids(await search(U.asha, ['scooter'])).includes(U.jaya), 'Jaya is in Asha\'s community')
   // …and people search inside the community still finds her as before.
-  const inside = await as(U.asha, () => q(`select user_id from public.search_people($1)`, [['scooter']]))
+  const inside = await as(U.asha, () => q(`select user_id from public.search_people($1, $2)`, [['scooter'], C.a]))
   assert.ok(ids(inside).includes(U.jaya))
 })
 
@@ -210,6 +227,10 @@ test('malformed or hostile input returns nothing it shouldn\'t, and never fails'
     const rows = await search(U.asha, groups)
     assert.ok(rows.every((r) => [U.bala, U.kiran, U.mona].includes(r.user_id)), JSON.stringify(groups).slice(0, 40))
   }
+  await assert.rejects(
+    as(U.asha, () => q(`select * from public.search_people_external($1)`, [['scooter']])),
+    /permission denied/,
+  )
   await assert.rejects(as(null, () => q(`select * from public.search_people_external($1)`, [['scooter']])), /permission denied/)
 })
 
@@ -221,10 +242,9 @@ test('sample and real communities never meet; guests see only sample people', as
 
 // --- connection requests across communities --------------------------------------------
 
-test('eligible: both communities and both people said yes; recorded as cross-community', async () => {
-  const r = await send(U.asha, U.bala, { note: 'Is the scooter still available?', offering: id(201) })
-  assert.equal(r.outcome, 'sent')
-  const [row] = await q(`select scope, context_community_id, context_offering_id from public.connection_requests where id = $1`, [r.request_id])
+test('eligible cross-community requests are blocked until the approved discovery flow exists', async () => {
+  await assert.rejects(send(U.asha, U.mona), /cross_community_approval_required/)
+  const [row] = await q(`select scope, context_community_id, context_offering_id from public.connection_requests where from_user = $1 and to_user = $2`, [U.asha, U.bala])
   assert.equal(row.scope, 'cross_community')
   assert.equal(row.context_community_id, null, 'no shared community to name')
   assert.equal(row.context_offering_id, id(201))
@@ -245,9 +265,7 @@ test('ineligible requests are refused by the database, with the same message', a
     await assert.rejects(send(from, to), /not_available/, why)
   }
   // A community-only offering can't be used as context across communities.
-  const r = await send(U.asha, U.kiran, { offering: id(203) })
-  assert.equal((await q(`select context_offering_id from public.connection_requests where id = $1`, [r.request_id]))[0].context_offering_id, null)
-  await as(U.asha, () => q(`select public.withdraw_connection_request($1)`, [r.request_id]))
+  await assert.rejects(send(U.asha, U.kiran, { offering: id(203) }), /cross_community_approval_required/)
 })
 
 // What each side may see across communities is exactly what the external
@@ -298,6 +316,11 @@ test('accepted: still no profile row across communities; contact only if shared;
 })
 
 test('blocks, removals, cooldowns and limits still apply across communities', async () => {
+  await q(
+    `insert into public.connection_requests (from_user, to_user, context_offering_id, scope)
+     values ($1, $2, $3, 'cross_community')`,
+    [U.asha, U.kiran, id(207)],
+  )
   // Block: Kiran blocks Asha (possible because she once asked him); he disappears
   // from her search and requests fail both ways.
   await as(U.kiran, () => q(`select public.block_member($1)`, [U.asha]))
@@ -327,7 +350,7 @@ test('blocks, removals, cooldowns and limits still apply across communities', as
            select $1, $2, 'withdrawn', now() from generate_series(1, 20)`, [U.asha, U.chitra])
   await assert.rejects(send(U.asha, U.mona), /daily_limit/)
   await q(`delete from public.connection_requests where from_user = $1 and to_user = $2`, [U.asha, U.chitra])
-  assert.equal((await send(U.asha, U.mona)).outcome, 'sent')
+  await assert.rejects(send(U.asha, U.mona), /cross_community_approval_required/)
 })
 
 test('connections made inside a community still open the full profile, as before', async () => {
@@ -351,9 +374,7 @@ test('same-community requests are unchanged and recorded as such', async () => {
 
 test('guests: only after saying yes, only to sample people, never real', async () => {
   await consent(U.g1, C.s2, true)
-  const r = await send(U.g1, U.sam)
-  assert.equal(r.outcome, 'sent')
-  assert.equal((await q(`select scope from public.connection_requests where id = $1`, [r.request_id]))[0].scope, 'cross_community')
+  await assert.rejects(send(U.g1, U.sam), /cross_community_approval_required/)
   await assert.rejects(send(U.g1, U.bala), /not_available/)
   await assert.rejects(send(U.asha, U.g1), /not_available/, 'nobody reaches a guest')
 })

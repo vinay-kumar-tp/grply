@@ -46,6 +46,13 @@ async function AdminPromotions() {
       </EmptyState>
     );
   }
+  if (!community.isSample) {
+    return (
+      <EmptyState icon={ShieldCheck} title="Promotions are available in the sample prototype only">
+        <p>Real communities cannot review or receive prototype promotions.</p>
+      </EmptyState>
+    );
+  }
 
   const [reviews, taxonomy, config] = await Promise.all([
     getCommunityPromotionReviews(community.id),

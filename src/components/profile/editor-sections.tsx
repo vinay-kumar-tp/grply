@@ -352,7 +352,13 @@ export function PrivacySection({
               type="button"
               role="radio"
               aria-checked={state.contactMethod === method}
-              onClick={() => setState((s) => ({ ...s, contactMethod: method }))}
+              onClick={() =>
+                setState((s) => ({
+                  ...s,
+                  contactMethod: method,
+                  contactValue: s.contactMethod === method ? s.contactValue : "",
+                }))
+              }
               className={cn(
                 "h-9 rounded-full px-4 text-sm font-medium transition-colors",
                 state.contactMethod === method ? "bg-ink text-white" : "bg-sunken text-ink-muted hover:text-ink",

@@ -14,7 +14,7 @@ import { countIncoming } from "@/lib/data/connections";
 import { getCommunityMembers } from "@/lib/data/people";
 import { getEligibleHomePromotions, recordHomePromotionImpression } from "@/lib/data/promotions";
 import { getFeed } from "@/lib/data/requests";
-import { selectHomePromotions } from "@/lib/promotions/matching";
+import { DEFAULT_FREQUENCY_POLICY, selectHomePromotions } from "@/lib/promotions/matching";
 import { matchNeeds } from "@/lib/requests/matching";
 import { getViewer } from "@/lib/data/viewer";
 import { timeAgo } from "@/lib/format";
@@ -60,7 +60,13 @@ async function Home({ searchParams }: { searchParams: PageProps<"/home">["search
     getFeed(community, { limit: 3 }),
     getFeed(community, { status: "open", limit: 50 }),
     countIncoming(viewer.id),
-    getEligibleHomePromotions(community.id),
+    community.isSample && viewer.isGuest
+      ? getEligibleHomePromotions(community.id)
+      : Promise.resolve({
+          promotions: [],
+          impressionsToday: 0,
+          policy: DEFAULT_FREQUENCY_POLICY,
+        }),
   ]);
   const me = members.find((m) => m.id === viewer.id);
   const myHelp = (me?.offerings ?? []).filter((o) => o.kind !== "interest");

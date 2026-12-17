@@ -29,6 +29,9 @@ const C = {
   r2: '40000000-0000-4000-8000-000000000002',
   demo: '40000000-0000-4000-8000-000000000003',
 }
+const COMMUNITY_FOR = {
+  [U.alice]: C.r1, [U.bob]: C.r1, [U.carol]: C.r2, [U.sam]: C.demo, [U.g1]: C.demo, [U.g2]: C.demo,
+}
 const Q = (n) => `41000000-0000-4000-8000-${String(n).padStart(12, '0')}`
 
 async function as(userId, fn) {
@@ -47,7 +50,7 @@ const search = (userId, groups, opts = {}) =>
     (
       await db.query(`select * from public.search_knowledge($1::text[], $2, $3, $4)`, [
         groups,
-        opts.community ?? null,
+        Object.hasOwn(opts, 'community') ? opts.community : COMMUNITY_FOR[userId] ?? null,
         opts.exclude ?? null,
         opts.limit ?? 50,
       ])
@@ -151,6 +154,7 @@ test('ties break by newest first, then by id, so pages are stable', async () => 
 test('community filter, exclusion and limit', async () => {
   assert.deepEqual(ids(await search(U.alice, ['electrician'], { exclude: Q(1) })), [Q(2), Q(3)])
   assert.deepEqual(ids(await search(U.alice, ['electrician'], { community: C.r2 })), [], 'not a member there')
+  assert.deepEqual(await search(U.alice, ['electrician'], { community: null }), [], 'null never broadens local search')
   assert.equal((await search(U.alice, ['electrician'], { limit: 1 })).length, 1)
   assert.equal((await search(U.alice, ['electrician'], { limit: 100000 })).length, 3, 'huge limits are capped')
 })

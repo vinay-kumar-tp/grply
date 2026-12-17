@@ -30,6 +30,10 @@ const C = {
   r2: '50000000-0000-4000-8000-000000000002',
   demo: '50000000-0000-4000-8000-000000000003',
 }
+const COMMUNITY_FOR = {
+  [U.alice]: C.r1, [U.bob]: C.r1, [U.dina]: C.r1, [U.eve]: C.r1,
+  [U.carol]: C.r2, [U.sam]: C.demo, [U.g1]: C.demo, [U.g2]: C.demo,
+}
 const NAMES = { alice: 'Alice Kumar', bob: 'Bob Fernandes', dina: 'Dina Shetty', eve: 'Eve Mathur', carol: 'Carol Pinto', sam: 'Sam Rao' }
 
 async function as(userId, fn) {
@@ -45,7 +49,11 @@ async function as(userId, fn) {
 }
 const search = (userId, groups, opts = {}) =>
   as(userId, async () =>
-    (await db.query(`select * from public.search_people($1::text[], $2, $3)`, [groups, opts.community ?? null, opts.limit ?? 50])).rows,
+    (await db.query(`select * from public.search_people($1::text[], $2, $3)`, [
+      groups,
+      Object.hasOwn(opts, 'community') ? opts.community : COMMUNITY_FOR[userId] ?? null,
+      opts.limit ?? 50,
+    ])).rows,
   )
 const people = (rows) => rows.map((r) => r.user_id)
 
@@ -107,18 +115,17 @@ test('one result per person, even when several offerings match', async () => {
   assert.deepEqual(people(rows), [U.bob])
 })
 
-test('name, what they do, bio and interests are searchable', async () => {
+test('name, what they do, bio and provider offerings are searchable, but interests are not', async () => {
   assert.deepEqual((await search(U.alice, ['fernandes']))[0].name_terms, ['fernandes'])
   assert.deepEqual((await search(U.alice, ['accountant']))[0].headline_terms, ['accountant'])
   assert.deepEqual(people(await search(U.alice, ['practice'])), [U.bob], 'bio')
   const photo = await search(U.alice, ['photography'])
-  assert.deepEqual(people(photo).sort(), [U.bob, U.dina].sort())
-  assert.ok(photo.every((r) => r.offering_kind === 'interest'))
+  assert.deepEqual(people(photo), [], 'personal interests are not provider offerings')
+  assert.deepEqual(people(await search(U.alice, ['maths'])), [U.dina], 'service offerings remain searchable')
 })
 
 test('typos and word forms match, like knowledge search', async () => {
   assert.deepEqual(people(await search(U.alice, ['pyhton'])), [], 'too far')
-  assert.deepEqual(people(await search(U.alice, ['phtography'])).sort(), [U.bob, U.dina].sort(), 'one-letter typo')
   assert.deepEqual(people(await search(U.alice, ['cakes'])), [U.bob], 'offering note, plural')
 })
 
@@ -137,26 +144,11 @@ test('a member who turned discovery off is not found, even with visible offering
   await as(U.eve, () => db.query(`update public.profiles set discoverable = false where id = $1`, [U.eve]))
 })
 
-test('hiding from people search also hides you from cross-community discovery', async () => {
-  // Eve's community and Eve herself both allow outsiders to find her offerings.
-  await db.exec(`
-    update public.communities set discovery_policy = 'opted_in', allow_name_external = true where id = '${C.r1}';
-    update public.memberships set discoverable_externally = true where user_id = '${U.eve}';
-    -- Phase 4A reciprocity: Carol's own community must take part for her to search others.
-    update public.communities set discovery_policy = 'opted_in' where id = '${C.r2}';
-  `)
-  const external = () => as(U.carol, async () => (await db.query(`select user_id from public.search_people_external($1)`, [['maths', 'tutoring']])).rows.map((r) => r.user_id))
-  try {
-    assert.ok(!(await external()).includes(U.eve), 'hidden from people search: hidden from outsiders too')
-    await as(U.eve, () => db.query(`update public.profiles set discoverable = true where id = $1`, [U.eve]))
-    assert.ok((await external()).includes(U.eve), 'found by outsiders once she allows people search again')
-  } finally {
-    await as(U.eve, () => db.query(`update public.profiles set discoverable = false where id = $1`, [U.eve]))
-    await db.exec(`
-      update public.communities set discovery_policy = 'off' where id in ('${C.r1}', '${C.r2}');
-      update public.memberships set discoverable_externally = false where user_id = '${U.eve}';
-    `)
-  }
+test('authenticated users cannot call external profile search before approval and unlock exist', async () => {
+  await assert.rejects(
+    as(U.carol, () => db.query(`select user_id from public.search_people_external($1)`, [['maths', 'tutoring']])),
+    /permission denied/,
+  )
 })
 
 test('only the member can change their own discoverability', async () => {
@@ -169,6 +161,7 @@ test('only the member can change their own discoverability', async () => {
 test('only your own communities: no other community, even when asked for by id', async () => {
   assert.deepEqual(await search(U.alice, ['pinto']), [], 'Carol is in a community Alice is not in')
   assert.deepEqual(await search(U.alice, ['maths'], { community: C.r2 }), [], 'naming another community gives nothing')
+  assert.deepEqual(await search(U.alice, ['maths'], { community: null }), [], 'null never broadens local search')
   assert.deepEqual(people(await search(U.alice, ['maths'], { community: C.r1 })), [U.dina])
   assert.deepEqual(people(await search(U.carol, ['maths'])), [], 'Carol alone in her community')
 })
@@ -201,11 +194,11 @@ test('results do not leak through counts: hidden content returns nothing at all'
 })
 
 test('stable ordering and limits', async () => {
-  const first = people(await search(U.alice, ['photography']))
-  assert.deepEqual(first, people(await search(U.alice, ['photography'])))
-  assert.deepEqual(first, [U.bob, U.dina], 'ties: by name (Bob, then Dina)')
-  assert.equal((await search(U.alice, ['photography'], { limit: 1 })).length, 1)
-  assert.equal((await search(U.alice, ['photography'], { limit: 9999 })).length, 2, 'limit is capped')
+  const first = people(await search(U.alice, ['maths']))
+  assert.deepEqual(first, people(await search(U.alice, ['maths'])))
+  assert.deepEqual(first, [U.dina])
+  assert.equal((await search(U.alice, ['maths'], { limit: 1 })).length, 1)
+  assert.equal((await search(U.alice, ['maths'], { limit: 9999 })).length, 1, 'limit is capped')
 })
 
 test('malformed input returns nothing rather than failing', async () => {

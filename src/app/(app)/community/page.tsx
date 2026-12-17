@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CheckCircle2, Inbox, SearchX } from "lucide-react";
+import { CheckCircle2, Compass, Inbox, SearchX } from "lucide-react";
 import { Suspense } from "react";
 import { categories, type CategorySlug } from "@/components/domain/category-icon";
 import { RequestCard } from "@/components/domain/request-card";
@@ -50,7 +50,19 @@ function feedHref(status: RequestStatus | null, category: CategorySlug | null) {
 async function Feed({ searchParams }: { searchParams: PageProps<"/community">["searchParams"] }) {
   const viewer = await getViewer();
   if (!viewer) return <SignedOut />;
-  if (!viewer.current) return <NoCommunity />;
+  if (!viewer.current) {
+    return viewer.isGuest ? (
+      <EmptyState
+        icon={Compass}
+        title="Explore the sample communities"
+        action={<ButtonLink href="/community/samples" size="lg">Browse sample groups</ButtonLink>}
+      >
+        <p>Choose a fictional community to see what GRPLY can do in different local settings.</p>
+      </EmptyState>
+    ) : (
+      <NoCommunity />
+    );
+  }
 
   const community = viewer.current;
   const params = await searchParams;
@@ -68,6 +80,14 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/community">["s
   return (
     <>
       <CommunityTop community={community} memberCount={memberCount} active="requests" />
+      {viewer.isGuest && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
+          <p className="text-sm text-ink-muted">Want to explore another local use case?</p>
+          <ButtonLink href="/community/samples" variant="secondary" size="sm" icon={<Compass aria-hidden className="size-4" />}>
+            Browse sample communities
+          </ButtonLink>
+        </div>
+      )}
       {params.deleted === "1" && (
         <div className="mb-5">
           <Notice tone="success" icon={CheckCircle2}>

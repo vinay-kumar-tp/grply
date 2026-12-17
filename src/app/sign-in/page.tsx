@@ -65,6 +65,8 @@ async function SignInPanel({ searchParams }: { searchParams: PageProps<"/sign-in
   const next = safeNextPath(params.next);
   const errorKey = typeof params.error === "string" ? params.error : undefined;
   const error = errorKey ? errorMessages[errorKey] ?? errorMessages.google : undefined;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
+  const isLocalSupabase = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(supabaseUrl);
 
   if (!isSupabaseConfigured()) {
     return (
@@ -83,7 +85,16 @@ async function SignInPanel({ searchParams }: { searchParams: PageProps<"/sign-in
           {error}
         </p>
       )}
-      <SignInForm next={next} />
+      {isLocalSupabase && (
+        <p className="mb-5 text-sm text-ink-muted">
+          Local testing only: sign-in emails are captured, not sent to Gmail. Open{" "}
+          <a href="http://127.0.0.1:54324" target="_blank" rel="noreferrer" className="font-semibold text-primary-700 underline">
+            Mailpit
+          </a>{" "}
+          to get your link.
+        </p>
+      )}
+      <SignInForm next={next} isLocalSupabase={isLocalSupabase} />
     </>
   );
 }

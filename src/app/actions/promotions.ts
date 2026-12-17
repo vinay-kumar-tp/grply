@@ -99,6 +99,7 @@ export async function saveBusinessProfile(_prev: BusinessFormState, formData: Fo
       .update(payload)
       .eq("id", businessId)
       .eq("owner_id", viewer.id)
+      .eq("is_sample", true)
       .select("id");
     if (error || !data?.[0]) {
       return { status: "error", message: "We couldn't update your business profile. Please try again." };
@@ -109,7 +110,7 @@ export async function saveBusinessProfile(_prev: BusinessFormState, formData: Fo
 
   const { data, error } = await supabase
     .from("business_profiles")
-    .insert({ ...payload, owner_id: viewer.id })
+    .insert({ ...payload, owner_id: viewer.id, is_sample: true })
     .select("id")
     .single();
   if (error || !data) {
@@ -136,10 +137,30 @@ export async function saveCampaign(_prev: CampaignFormState, formData: FormData)
     .getAll("audienceSegments")
     .map((v) => String(v))
     .filter(Boolean);
-  const communityIds = formData
-    .getAll("communityIds")
-    .map((v) => String(v))
-    .filter((id) => UUID.test(id));
+  const communityIds = [
+    ...new Set(
+      formData
+        .getAll("communityIds")
+        .map((v) => String(v))
+        .filter((id) => UUID.test(id)),
+    ),
+  ];
+
+  const supabase = await createClient();
+  if (communityIds.length > 0) {
+    const { data: selectedCommunities, error } = await supabase
+      .from("communities")
+      .select("id")
+      .eq("is_sample", true)
+      .in("id", communityIds);
+    if (error) return { status: "error", message: "We couldn't load sample communities. Please try again." };
+    if ((selectedCommunities ?? []).length !== communityIds.length) {
+      return {
+        status: "error",
+        fieldErrors: { communityIds: "Choose sample communities only. Real communities are not available in this prototype." },
+      };
+    }
+  }
 
   const input: CampaignInput = {
     internalName: clean(formData.get("internalName"), 80),
@@ -169,7 +190,6 @@ export async function saveCampaign(_prev: CampaignFormState, formData: FormData)
   }
   if (Object.keys(fieldErrors).length > 0) return { status: "error", fieldErrors };
 
-  const supabase = await createClient();
   const status = intent === "draft" ? "draft" : "submitted";
   const payload = {
     business_id: businessId,
@@ -199,13 +219,18 @@ export async function saveCampaign(_prev: CampaignFormState, formData: FormData)
       .from("promotion_campaigns")
       .update(payload)
       .eq("id", campaignId)
+      .eq("is_sample", true)
       .select("id");
     if (error || !data?.[0]) {
       return { status: "error", message: "We couldn't update this campaign. Please try again." };
     }
     savedId = data[0].id;
   } else {
-    const { data, error } = await supabase.from("promotion_campaigns").insert(payload).select("id").single();
+    const { data, error } = await supabase
+      .from("promotion_campaigns")
+      .insert({ ...payload, is_sample: true })
+      .select("id")
+      .single();
     if (error || !data) {
       return {
         status: "error",
@@ -219,10 +244,17 @@ export async function saveCampaign(_prev: CampaignFormState, formData: FormData)
 
   const relevanceReason = clean(formData.get("relevanceReason"), 300) || null;
   if (communityIds.length > 0) {
-    for (const cid of communityIds) {
-      await supabase
-        .from("campaign_community_approvals")
-        .insert({ campaign_id: savedId, community_id: cid, status: "pending", relevance_reason: relevanceReason });
+    const { error } = await supabase.from("campaign_community_approvals").upsert(
+      communityIds.map((communityId) => ({
+        campaign_id: savedId,
+        community_id: communityId,
+        status: "pending",
+        relevance_reason: relevanceReason,
+      })),
+      { onConflict: "campaign_id,community_id", ignoreDuplicates: true },
+    );
+    if (error) {
+      return { status: "error", message: "We couldn't submit this promotion to the sample communities. Please try again." };
     }
   }
 
@@ -233,15 +265,30 @@ export async function saveCampaign(_prev: CampaignFormState, formData: FormData)
   return { status: "saved", campaignId: savedId, at: Date.now() };
 }
 
-export async function updateCampaignLifecycle(formData: FormData): Promise<void> {
+export async function updateCampaignLifecycle(
+  _prev: PromoActionState,
+  formData: FormData,
+): Promise<PromoActionState> {
   const viewer = await getViewer();
-  if (!viewer || viewer.isGuest) return;
+  if (!viewer) return { status: "error", message: "Your session has ended. Please sign in again." };
+  if (viewer.isGuest) return { status: "error", message: "Sign in with a GRPLY account to manage campaigns." };
   const campaignId = String(formData.get("campaignId") ?? "");
   const nextStatus = String(formData.get("status") ?? "");
-  if (!UUID.test(campaignId) || !["active", "paused", "completed", "submitted"].includes(nextStatus)) return;
+  if (!UUID.test(campaignId) || !["active", "paused", "completed", "submitted"].includes(nextStatus)) {
+    return { status: "error", message: "This campaign status could not be updated." };
+  }
   const supabase = await createClient();
-  await supabase.from("promotion_campaigns").update({ status: nextStatus }).eq("id", campaignId);
+  const { data, error } = await supabase
+    .from("promotion_campaigns")
+    .update({ status: nextStatus })
+    .eq("id", campaignId)
+    .eq("is_sample", true)
+    .select("id");
+  if (error || !data?.[0]) {
+    return { status: "error", message: "We couldn't update this campaign. Please try again." };
+  }
   refresh();
+  return { status: "done", at: Date.now() };
 }
 
 export async function reviewCampaignApproval(
@@ -279,7 +326,7 @@ export async function saveCommunityPromoConfig(
   formData: FormData,
 ): Promise<PromoActionState> {
   const viewer = await getViewer();
-  if (!viewer?.current || viewer.current.role !== "admin") {
+  if (!viewer?.current || viewer.current.role !== "admin" || !viewer.current.isSample) {
     return { status: "error", message: "Only community admins can update promotion settings." };
   }
   const segments = formData.getAll("segments").map((v) => String(v)).filter(Boolean);

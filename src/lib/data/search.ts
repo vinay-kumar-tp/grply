@@ -33,7 +33,7 @@ export type KnowledgeSearch = { words: string[]; results: KnowledgeResult[] };
  */
 export async function searchKnowledge(
   query: string,
-  { communityId = null, excludeId = null }: { communityId?: string | null; excludeId?: string | null } = {},
+  { communityId, excludeId = null }: { communityId: string; excludeId?: string | null },
 ): Promise<KnowledgeSearch> {
   const { words, groups } = queryToGroups(query);
   if (groups.length === 0) return { words, results: [] };

@@ -3,8 +3,8 @@
  *
  * Order: a name match first (you searched for them), then what they offer
  * (services, skills, products), then what they do (headline), then
- * interests, then their "about" text; within that, more matched words
- * first; then name and id so results are stable.
+ * their "about" text; within that, more matched words first; then name and id
+ * so results are stable. Personal interests are not provider offerings.
  */
 
 export type PeopleCandidate = {
@@ -18,15 +18,14 @@ export type PeopleCandidate = {
   offering_label: string | null;
 };
 
-export type PeopleField = "name" | "offering" | "headline" | "interest" | "bio";
+export type PeopleField = "name" | "offering" | "headline" | "bio";
 
-const WEIGHT: Record<PeopleField, number> = { name: 5, offering: 4, headline: 3, interest: 2, bio: 1 };
+const WEIGHT: Record<PeopleField, number> = { name: 5, offering: 4, headline: 3, bio: 1 };
 
 const offeringReason = {
   service: "what they offer",
   product: "what they offer",
   skill: "what they know",
-  interest: "their interests",
 } as const;
 
 export type RankedPerson<C> = C & { field: PeopleField; matchedWords: string[]; reasons: string[] };
@@ -39,7 +38,14 @@ export type RankedPerson<C> = C & { field: PeopleField; matchedWords: string[]; 
 export function peopleReasons(c: PeopleCandidate): string[] {
   const reasons: string[] = [];
   if (c.name_terms.length) reasons.push("their name");
-  if (c.offering_terms.length && c.offering_kind && c.offering_label) reasons.push(offeringReason[c.offering_kind]);
+  if (
+    c.offering_terms.length &&
+    c.offering_kind &&
+    c.offering_kind !== "interest" &&
+    c.offering_label
+  ) {
+    reasons.push(offeringReason[c.offering_kind]);
+  }
   if (c.headline_terms.length) reasons.push("what they do");
   if (c.bio_terms.length) reasons.push("their bio");
   return reasons;
@@ -49,7 +55,6 @@ export function bestField(c: PeopleCandidate): PeopleField {
   if (c.name_terms.length) return "name";
   if (c.offering_terms.length && c.offering_kind !== "interest") return "offering";
   if (c.headline_terms.length) return "headline";
-  if (c.offering_terms.length) return "interest";
   return "bio";
 }
 
@@ -60,7 +65,8 @@ export function rankPeople<C extends PeopleCandidate>(
   const order = groups.map((g) => g.split("|")[0]);
   return candidates
     .map((c) => {
-      const found = new Set([...c.name_terms, ...c.headline_terms, ...c.bio_terms, ...c.offering_terms]);
+      const providerTerms = c.offering_kind === "interest" ? [] : c.offering_terms;
+      const found = new Set([...c.name_terms, ...c.headline_terms, ...c.bio_terms, ...providerTerms]);
       return {
         ...c,
         field: bestField(c),

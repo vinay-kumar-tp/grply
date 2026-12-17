@@ -10,6 +10,7 @@ import {
   type ReviewLevel,
 } from "@/lib/promotions/validation";
 import { DEFAULT_FREQUENCY_POLICY, type FrequencyPolicy } from "@/lib/promotions/matching";
+import { queryToGroups } from "@/lib/search/query";
 import type { Viewer } from "./viewer";
 
 export type AudienceSegmentInfo = { slug: string; label: string; description: string | null };
@@ -227,17 +228,17 @@ export async function getEligibleHomePromotions(communityId: string): Promise<{
   const supabase = await createClient();
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
 
-  const [config, { data: promos }, { count }] = await Promise.all([
+  const [config, promotionsResult, impressionsResult] = await Promise.all([
     getCommunityPromotionConfig(communityId),
-    supabase.rpc("eligible_home_promotions", { p_community: communityId }),
+    supabase.rpc("eligible_sample_home_promotions", { p_community: communityId }),
     supabase
-      .from("promotion_impressions")
-      .select("id", { count: "exact", head: true })
-      .eq("impression_date", today),
+      .rpc("my_promotion_impressions_today", { p_today: today }),
   ]);
+  if (promotionsResult.error) throw new Error(`Home promotions failed: ${promotionsResult.error.message}`);
+  if (impressionsResult.error) throw new Error(`Promotion frequency lookup failed: ${impressionsResult.error.message}`);
 
   return {
-    promotions: (promos ?? []).map((p) => ({
+    promotions: (promotionsResult.data ?? []).map((p) => ({
       campaignId: p.campaign_id,
       businessId: p.business_id,
       businessName: p.business_name,
@@ -255,17 +256,60 @@ export async function getEligibleHomePromotions(communityId: string): Promise<{
       matchReason: p.match_reason,
       isSample: p.is_sample,
     })),
-    impressionsToday: count ?? 0,
+    impressionsToday: impressionsResult.data,
     policy: config.policy,
+  };
+}
+
+export async function getEligibleSearchPromotion(query: string, communityId: string): Promise<HomePromotion | null> {
+  const groups = queryToGroups(query).groups;
+  if (groups.length === 0) return null;
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("eligible_sample_search_promotions", {
+    p_community: communityId,
+    p_groups: groups,
+  });
+  if (error) throw new Error(`Search promotions failed: ${error.message}`);
+
+  const promotion = data?.[0];
+  if (!promotion) return null;
+
+  const { data: recorded, error: recordError } = await supabase.rpc("record_sample_search_promotion_impression", {
+    p_campaign: promotion.campaign_id,
+    p_community: communityId,
+    p_groups: groups,
+  });
+  if (recordError) throw new Error(`Search promotion impression failed: ${recordError.message}`);
+  if (!recorded) return null;
+
+  return {
+    campaignId: promotion.campaign_id,
+    businessId: promotion.business_id,
+    businessName: promotion.business_name,
+    businessLogoUrl: promotion.business_logo_url,
+    headline: promotion.headline,
+    description: promotion.description,
+    creativeUrl: promotion.creative_url,
+    promotedItem: promotion.promoted_item,
+    categorySlug: promotion.category_slug,
+    categoryLabel: promotion.category_label,
+    offerText: promotion.offer_text,
+    serviceArea: promotion.service_area,
+    destinationType: promotion.destination_type as DestinationType,
+    destinationUrl: promotion.destination_url,
+    matchReason: promotion.match_reason,
+    isSample: promotion.is_sample,
   };
 }
 
 export async function recordHomePromotionImpression(campaignId: string, communityId: string): Promise<void> {
   const supabase = await createClient();
-  await supabase.rpc("record_promotion_impression", {
+  const { error } = await supabase.rpc("record_promotion_impression", {
     p_campaign: campaignId,
     p_community: communityId,
   });
+  if (error) throw new Error(`Home promotion impression failed: ${error.message}`);
 }
 
 export async function getOwnedBusinesses(viewer: Viewer): Promise<BusinessProfile[]> {
@@ -274,6 +318,7 @@ export async function getOwnedBusinesses(viewer: Viewer): Promise<BusinessProfil
     .from("business_profiles")
     .select("*")
     .eq("owner_id", viewer.id)
+    .eq("is_sample", true)
     .order("created_at", { ascending: false });
 
   return (data ?? []).map((b) => ({
@@ -309,6 +354,7 @@ export async function getBusinessCampaigns(businessId: string): Promise<Promotio
        )`,
     )
     .eq("business_id", businessId)
+    .eq("is_sample", true)
     .order("created_at", { ascending: false });
 
   return (data ?? []).map((c) => ({
@@ -345,6 +391,19 @@ export async function getBusinessCampaigns(businessId: string): Promise<Promotio
       reviewedAt: a.reviewed_at,
     })),
   }));
+}
+
+export async function getSamplePromotionCommunities(): Promise<
+  { id: string; name: string; locality: string | null; isSample: true }[]
+> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("communities")
+    .select("id, name, locality")
+    .eq("is_sample", true)
+    .order("name");
+
+  return (data ?? []).map((community) => ({ ...community, isSample: true }));
 }
 
 export async function getBusinessAnalytics(businessId: string): Promise<CampaignAnalyticsRow[]> {

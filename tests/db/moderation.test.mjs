@@ -42,7 +42,8 @@ const report = (who, type, target, reason = 'spam', details = null, community = 
 const reportsFor = (who, community = C.r, open = true) =>
   as(who, () => q(`select * from public.community_reports($1, $2)`, [community, open]))
 const hide = (who, type, target, hidden = true) => as(who, () => q(`select public.set_content_hidden($1, $2, $3)`, [type, target, hidden]))
-const search = (who, groups) => as(who, () => q(`select request_id, reply_id, reply_count from public.search_knowledge($1)`, [groups]))
+const search = (who, groups) =>
+  as(who, () => q(`select request_id, reply_id, reply_count from public.search_knowledge($1, $2)`, [groups, C.r]))
 const helped = (who, user) => as(who, async () => (await q(`select public.helped_neighbours($1) as n`, [user]))[0].n)
 
 before(async () => {

@@ -36,7 +36,7 @@ function EmailButton() {
   );
 }
 
-export function SignInForm({ next }: { next: string }) {
+export function SignInForm({ next, isLocalSupabase }: { next: string; isLocalSupabase: boolean }) {
   const [state, formAction] = useActionState<EmailLinkState, FormData>(sendEmailLink, { status: "idle" });
   const [editing, setEditing] = useState(false);
 
@@ -48,9 +48,28 @@ export function SignInForm({ next }: { next: string }) {
         </span>
         <h2 className="text-lg font-bold">Check your email</h2>
         <p className="mt-2 text-[15px] text-ink-muted">
-          We sent a sign-in link to <span className="font-semibold text-ink">{state.email}</span>. Open it on
-          this phone to continue. It may take a minute, and it might land in spam.
+          {isLocalSupabase ? (
+            <>
+              The sign-in email for <span className="font-semibold text-ink">{state.email}</span> is in local Mailpit.
+              Open it there to continue; it won&apos;t arrive in Gmail during local development.
+            </>
+          ) : (
+            <>
+              We sent a sign-in link to <span className="font-semibold text-ink">{state.email}</span>. Open it on
+              this phone to continue. It may take a minute, and it might land in spam.
+            </>
+          )}
         </p>
+        {isLocalSupabase && (
+          <a
+            href="http://127.0.0.1:54324"
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-primary-600 px-5 text-sm font-semibold text-white hover:bg-primary-700"
+          >
+            Open Mailpit
+          </a>
+        )}
         <Button variant="ghost" size="sm" className="mt-4" onClick={() => setEditing(true)}>
           Use a different email
         </Button>
@@ -60,16 +79,20 @@ export function SignInForm({ next }: { next: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <form action={signInWithGoogle}>
-        <input type="hidden" name="next" value={next} />
-        <GoogleButton />
-      </form>
+      {!isLocalSupabase && (
+        <>
+          <form action={signInWithGoogle}>
+            <input type="hidden" name="next" value={next} />
+            <GoogleButton />
+          </form>
 
-      <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wider text-ink-subtle">
-        <span className="h-px flex-1 bg-line" />
-        or
-        <span className="h-px flex-1 bg-line" />
-      </div>
+          <div className="flex items-center gap-3 text-xs font-medium uppercase tracking-wider text-ink-subtle">
+            <span className="h-px flex-1 bg-line" />
+            or
+            <span className="h-px flex-1 bg-line" />
+          </div>
+        </>
+      )}
 
       <form action={(formData) => { setEditing(false); formAction(formData); }} className="flex flex-col gap-4" noValidate>
         <input type="hidden" name="next" value={next} />

@@ -31,7 +31,7 @@ export type PeopleSearch = { words: string[]; results: PersonResult[] };
  */
 export async function searchPeople(
   query: string,
-  { communityId = null }: { communityId?: string | null } = {},
+  { communityId }: { communityId: string },
 ): Promise<PeopleSearch> {
   const { words, groups } = queryToGroups(query);
   if (groups.length === 0) return { words, results: [] };
@@ -39,7 +39,7 @@ export async function searchPeople(
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("search_people", {
     p_groups: groups,
-    p_community: communityId ?? undefined,
+    p_community: communityId,
     p_limit: 50,
   });
   if (error) throw new Error(`People search failed: ${error.message}`);
@@ -59,7 +59,7 @@ export async function searchPeople(
       headlineWords: p.headline_terms ?? [],
       reasons: p.reasons,
       offering:
-        p.offering_kind && p.offering_label
+        p.offering_kind && p.offering_kind !== "interest" && p.offering_label
           ? { id: p.offering_id, kind: p.offering_kind, label: p.offering_label, note: p.offering_note }
           : null,
     })),

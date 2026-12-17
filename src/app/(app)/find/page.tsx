@@ -4,7 +4,6 @@ import {
   ArrowRight,
   CheckCircle2,
   CircleDot,
-  Globe2,
   MessageCircle,
   SearchX,
   ShieldCheck,
@@ -15,10 +14,11 @@ import Form from "next/form";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { CategoryLabel } from "@/components/domain/category-icon";
+import { DiscoveryRequestPanel } from "@/components/discovery/request-form";
 import { Marked } from "@/components/domain/marked";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
-import { ExternalPersonCard } from "@/components/people/external-person-card";
 import { PersonResultCard } from "@/components/people/person-result-card";
+import { SponsoredCard } from "@/components/promotions/sponsored-card";
 import { SampleBadge } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -27,9 +27,22 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SearchBar } from "@/components/ui/search-bar";
 import { LoadingList } from "@/components/ui/skeleton";
 import { getConnectionStates } from "@/lib/data/connections";
-import { externalAccess, searchExternal } from "@/lib/data/external-search";
+import {
+  getDiscoveryCategories,
+  getDiscoveryDestinations,
+  getDiscoveryUnlockQuote,
+  getMyDiscoveryRequests,
+  getUnlockedDiscoveryProfiles,
+} from "@/lib/data/discovery";
 import { searchPeople, type PersonResult } from "@/lib/data/people-search";
+import { getEligibleSearchPromotion } from "@/lib/data/promotions";
 import { searchKnowledge, withBestReplies, type KnowledgeResult } from "@/lib/data/search";
+import type {
+  DiscoveryCategory,
+  DiscoveryDestination,
+  DiscoveryRequest,
+  DiscoveryUnlockPanelData,
+} from "@/lib/discovery/types";
 import { getViewer, type Viewer } from "@/lib/data/viewer";
 import { timeAgo } from "@/lib/format";
 import { MAX_QUERY_LENGTH, queryToGroups } from "@/lib/search/query";
@@ -49,7 +62,7 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "all", label: "All" },
   { id: "people", label: "People" },
   { id: "questions", label: "Questions & answers" },
-  { id: "beyond", label: "Across communities" },
+  { id: "beyond", label: "Across GRPLY" },
 ];
 
 function findHref(query: string, tab: Tab, page = 1) {
@@ -98,8 +111,8 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
         <p className="flex items-center gap-1.5 text-xs text-ink-subtle">
           <ShieldCheck aria-hidden className="size-3.5 shrink-0" />
           {tab === "beyond"
-            ? "Only people whose community and who themselves said yes show up. Contact details are never shown here."
-            : "Only members of your communities show up. Contact details are never shown here."}
+            ? "Ask another community’s admins for permission to search later. This does not open its feed or member list."
+            : `Search stays within ${viewer.current.name}. Contact details are never shown here.`}
         </p>
       </Form>
 
@@ -128,33 +141,44 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
           {tab === "all" ? (
             <div className="flex flex-col gap-8">
               <Suspense key={`people:${query}`} fallback={<LoadingList label="Finding neighbours" />}>
-                <PeopleResults query={query} viewer={viewer} preview />
+                <PeopleResults query={query} viewer={viewer} communityId={viewer.current.id} preview />
               </Suspense>
               <Suspense key={`answers:${query}`} fallback={<LoadingList label="Searching answers" />}>
-                <KnowledgeResults query={query} viewerId={viewer.id} multiCommunity={viewer.communities.length > 1} preview />
+                <KnowledgeResults
+                  query={query}
+                  communityId={viewer.current.id}
+                  viewerId={viewer.id}
+                  multiCommunity={false}
+                  preview
+                />
               </Suspense>
-              <Link
-                href={findHref(query, "beyond")}
-                className="inline-flex items-center gap-1.5 self-start text-sm font-semibold text-primary-700 hover:underline"
-              >
-                <Globe2 aria-hidden className="size-4" />
-                Look for &ldquo;{query}&rdquo; in other communities
-              </Link>
+              <Suspense key={`sponsored:${query}`} fallback={<LoadingList label="Checking sponsored results" />}>
+                <SponsoredResults query={query} communityId={viewer.current.id} isSample={viewer.current.isSample} />
+              </Suspense>
+              <Suspense key={`across:${query}`} fallback={<LoadingList label="Loading community discovery" />}>
+                <AcrossResults
+                  query={query}
+                  isGuest={viewer.isGuest}
+                  sourceCommunityId={viewer.current.id}
+                  preview
+                />
+              </Suspense>
             </div>
           ) : tab === "beyond" ? (
-            <Suspense key={`beyond:${query}`} fallback={<LoadingList label="Searching other communities" />}>
-              <ExternalResults query={query} viewer={viewer} />
+            <Suspense key={`beyond:${query}`} fallback={<LoadingList label="Loading community discovery" />}>
+              <AcrossResults query={query} isGuest={viewer.isGuest} sourceCommunityId={viewer.current.id} />
             </Suspense>
           ) : tab === "people" ? (
             <Suspense key={`people:${query}:${page}`} fallback={<LoadingList label="Finding neighbours" />}>
-              <PeopleResults query={query} viewer={viewer} page={page} />
+              <PeopleResults query={query} viewer={viewer} communityId={viewer.current.id} page={page} />
             </Suspense>
           ) : (
             <Suspense key={`answers:${query}:${page}`} fallback={<LoadingList label="Searching answers" />}>
               <KnowledgeResults
                 query={query}
+                communityId={viewer.current.id}
                 viewerId={viewer.id}
-                multiCommunity={viewer.communities.length > 1}
+                multiCommunity={false}
                 page={page}
               />
             </Suspense>
@@ -162,86 +186,6 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
         </>
       )}
     </div>
-  );
-}
-
-/**
- * People in other communities that take part, who said yes themselves. Only
- * what they agreed to show; the database enforces both permissions,
- * reciprocity, blocks and the sample/real split.
- */
-async function ExternalResults({ query, viewer }: { query: string; viewer: Viewer }) {
-  const access = externalAccess(viewer);
-  const community = viewer.current?.name ?? "your community";
-
-  if (!access.canSearch) {
-    return (
-      <EmptyState icon={Globe2} title={`${community} doesn't take part yet`}>
-        <p>
-          Searching other communities works when your own community takes part too. A community admin can turn it on in
-          Community &rsaquo; About. Members still choose for themselves whether others can find them.
-        </p>
-      </EmptyState>
-    );
-  }
-
-  let search;
-  try {
-    search = await searchExternal(query);
-  } catch {
-    return (
-      <EmptyState icon={AlertTriangle} tone="danger" title="Search didn't work just now">
-        <p>Please try again in a moment.</p>
-      </EmptyState>
-    );
-  }
-
-  if (search.results.length === 0) {
-    return (
-      <EmptyState
-        icon={SearchX}
-        title={`Nobody elsewhere for “${query}” yet`}
-        action={<ButtonLink href="/ask">Ask your community</ButtonLink>}
-      >
-        <p>Only people who chose to be found by other communities appear here, so it may take time to fill up.</p>
-      </EmptyState>
-    );
-  }
-
-  const connections = await getConnectionStates(
-    viewer,
-    search.results.map((p) => p.id),
-  );
-  const total = search.results.length;
-
-  return (
-    <section aria-label="Across communities" className="flex flex-col gap-3">
-      <p className="text-sm text-ink-muted">
-        {total} {total === 1 ? "person" : "people"} in other communities for{" "}
-        <span className="font-semibold text-ink">&ldquo;{query}&rdquo;</span>. You see what they chose to show other
-        communities. If they accept your request, contact details follow only if they choose to share them.
-      </p>
-      {!access.canAsk && (
-        <p className="rounded-2xl bg-paper px-4 py-3 text-sm text-ink-muted">
-          To ask someone here to connect, you also need to let other communities find you.{" "}
-          <Link href="/me/edit" className="font-semibold text-primary-700 hover:underline">
-            Privacy settings
-          </Link>
-        </p>
-      )}
-      <ul className="flex flex-col gap-3">
-        {search.results.map((person) => (
-          <li key={person.id}>
-            <ExternalPersonCard
-              person={person}
-              connection={connections.get(person.id) ?? { kind: "none" }}
-              canAsk={access.canAsk}
-              isSample={viewer.isGuest}
-            />
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -305,20 +249,144 @@ function communityLabel(person: PersonResult, viewer: Viewer) {
   return names.length === 1 ? names[0] : `${names[0]} +${names.length - 1}`;
 }
 
+async function SponsoredResults({
+  query,
+  communityId,
+  isSample,
+}: {
+  query: string;
+  communityId: string;
+  isSample: boolean;
+}) {
+  let promotion;
+  try {
+    promotion = isSample ? await getEligibleSearchPromotion(query, communityId) : null;
+  } catch {
+    return (
+      <section aria-label="Sponsored" className="flex flex-col gap-3">
+        <SectionHeading title="Sponsored" count="" />
+        <QuietNote>Sponsored search didn&rsquo;t work just now. Please try again in a moment.</QuietNote>
+      </section>
+    );
+  }
+
+  if (!promotion) {
+    return (
+      <section aria-label="Sponsored" className="flex flex-col gap-3">
+        <SectionHeading title="Sponsored" count="" />
+        <QuietNote>No sponsored result matches &ldquo;{query}&rdquo;.</QuietNote>
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label="Sponsored" className="flex flex-col gap-3">
+      <SectionHeading title="Sponsored" count="1 result" />
+      <SponsoredCard {...promotion} campaignId={promotion.campaignId} communityId={communityId} />
+    </section>
+  );
+}
+
+async function AcrossResults({
+  query,
+  isGuest,
+  sourceCommunityId,
+  preview = false,
+}: {
+  query: string;
+  isGuest: boolean;
+  sourceCommunityId: string;
+  preview?: boolean;
+}) {
+  if (preview) {
+    return (
+      <section aria-label="Across GRPLY" className="flex flex-col gap-3">
+        <SectionHeading title="Across GRPLY" count="" />
+        <div className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
+          <p className="text-[15px] leading-relaxed text-ink-muted">
+            Request admin permission to search for &ldquo;{query}&rdquo; in another community. Member profiles are not
+            shown at this stage.
+          </p>
+          <ButtonLink href={findHref(query, "beyond")} variant="secondary" className="mt-4">
+            Explore communities
+          </ButtonLink>
+        </div>
+      </section>
+    );
+  }
+
+  let discoveryData: [DiscoveryDestination[], DiscoveryCategory[], DiscoveryRequest[]];
+  try {
+    discoveryData = await Promise.all([
+      getDiscoveryDestinations(sourceCommunityId),
+      getDiscoveryCategories(),
+      getMyDiscoveryRequests(),
+    ]);
+  } catch {
+    return (
+      <section aria-label="Across GRPLY" className="flex flex-col gap-3">
+        <h2 className="text-lg font-bold">Across GRPLY</h2>
+        <p role="alert" className="rounded-2xl border border-danger-200 bg-danger-50 px-4 py-3 text-sm text-danger-800">
+          Community discovery requests could not be loaded. Please try again.
+        </p>
+      </section>
+    );
+  }
+
+  const [destinations, categories, requests] = discoveryData;
+  const unlockEntries = await Promise.all(
+    requests
+      .filter((request) => request.status === "approved_for_matching")
+      .map(async (request) => {
+        try {
+          const quote = await getDiscoveryUnlockQuote(request.request_id);
+          const profiles =
+            quote.state === "unlocked" ? await getUnlockedDiscoveryProfiles(request.request_id) : [];
+          return [request.request_id, { quote, profiles, loadError: false }] as const;
+        } catch {
+          return [
+            request.request_id,
+            { quote: null, profiles: [], loadError: true } satisfies DiscoveryUnlockPanelData,
+          ] as const;
+        }
+      }),
+  );
+  const unlockData = Object.fromEntries(unlockEntries);
+
+  return (
+    <>
+      <DiscoveryRequestPanel
+        query={query}
+        destinations={destinations}
+        categories={categories}
+        requests={requests}
+        unlockData={unlockData}
+      />
+      {isGuest && (
+        <ButtonLink href="/community/samples" variant="secondary" className="w-fit">
+          Explore sample communities
+        </ButtonLink>
+      )}
+    </>
+  );
+}
+
 async function PeopleResults({
   query,
   viewer,
+  communityId,
   page = 1,
   preview = false,
 }: {
   query: string;
   viewer: Viewer;
+  communityId: string;
   page?: number;
   preview?: boolean;
 }) {
   let search;
   try {
-    search = await searchPeople(query);
+    search = await searchPeople(query, { communityId });
   } catch {
     return preview ? (
       <section aria-label="People" className="flex flex-col gap-3">
@@ -398,12 +466,14 @@ async function PeopleResults({
 
 async function KnowledgeResults({
   query,
+  communityId,
   multiCommunity,
   viewerId,
   page = 1,
   preview = false,
 }: {
   query: string;
+  communityId: string;
   multiCommunity: boolean;
   viewerId: string;
   page?: number;
@@ -411,7 +481,7 @@ async function KnowledgeResults({
 }) {
   let search;
   try {
-    search = await searchKnowledge(query);
+    search = await searchKnowledge(query, { communityId });
   } catch {
     return preview ? (
       <section aria-label="Questions and answers" className="flex flex-col gap-3">

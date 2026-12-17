@@ -117,11 +117,15 @@ test('invite previews count real members only', async () => {
   assert.equal(Number(preview.member_count), 1, 'two guests joined, but only the sample person counts')
 })
 
-test('guests discover only sample people beyond their community', async () => {
-  const found = await as(U.guestOne, () => rows(`select user_id from public.search_people_external(array['scooter'])`))
-  assert.deepEqual(ids(found, 'user_id'), [U.sampleArjun], 'not the real member offering scooter servicing')
-  const realFound = await as(U.realAsha, () => rows(`select user_id from public.search_people_external(array['scooter'])`))
-  assert.ok(!ids(realFound, 'user_id').includes(U.sampleArjun), 'real users never see sample people')
+test('guests and real members cannot call external profile search before the approval flow exists', async () => {
+  await assert.rejects(
+    as(U.guestOne, () => rows(`select user_id from public.search_people_external(array['scooter'])`)),
+    /permission denied/,
+  )
+  await assert.rejects(
+    as(U.realAsha, () => rows(`select user_id from public.search_people_external(array['scooter'])`)),
+    /permission denied/,
+  )
 })
 
 test('nobody can send a connection request to a guest', async () => {
@@ -144,8 +148,11 @@ test('a guest can save their own profile, offerings and discovery choice', async
     const res = await db.query(`update public.memberships set discoverable_externally = true where user_id = $1`, [U.guestTwo])
     assert.equal(res.affectedRows, 1)
   })
-  const found = await as(U.guestOne, () => rows(`select user_id from public.search_people_external(array['spoken', 'english'])`))
-  assert.equal(found.length, 0, 'even when discoverable, a guest is never shown to others')
+  await assert.rejects(
+    as(U.guestOne, () => rows(`select user_id from public.search_people_external(array['spoken', 'english'])`)),
+    /permission denied/,
+    'member consent remains set, but the external profile API is unavailable until approval exists',
+  )
 })
 
 test('a guest cannot change sample people, sample communities, or other guests', async () => {

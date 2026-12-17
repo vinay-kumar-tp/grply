@@ -1,4 +1,4 @@
-import { FlaskConical, MessageCircle, Search, Share2 } from "lucide-react";
+import { Building2, FlaskConical, MessageCircle, Search, Share2 } from "lucide-react";
 import { DEMO_INVITE_CODE } from "@/lib/demo";
 import Link from "next/link";
 import { Logo } from "@/components/brand/logo";
@@ -32,9 +32,14 @@ export default function LandingPage() {
         <Link href="/" className="rounded-xl">
           <Logo />
         </Link>
-        <ButtonLink href="/sign-in" variant="ghost" size="sm">
-          Sign in
-        </ButtonLink>
+        <nav className="flex items-center gap-1">
+          <ButtonLink href="/sign-in?next=/business" variant="ghost" size="sm" icon={<Building2 aria-hidden className="size-4" />}>
+            For businesses
+          </ButtonLink>
+          <ButtonLink href="/sign-in" variant="ghost" size="sm">
+            Sign in
+          </ButtonLink>
+        </nav>
       </header>
 
       <main>

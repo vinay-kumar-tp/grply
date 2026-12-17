@@ -45,6 +45,17 @@ async function as(userId, fn) {
     await db.query(`select set_config('request.jwt.claims', '', false)`)
   }
 }
+async function asTrusted(userId, fn) {
+  const claims = userId ? JSON.stringify({ sub: userId, role: 'authenticated' }) : ''
+  await db.query(`select set_config('request.jwt.claims', $1, false)`, [claims])
+  await db.exec('set role postgres')
+  try {
+    return await fn()
+  } finally {
+    await db.exec('reset role')
+    await db.query(`select set_config('request.jwt.claims', '', false)`)
+  }
+}
 const q = async (sql, params) => (await db.query(sql, params)).rows
 const report = (who, type, target, reason = 'spam', details = null) =>
   as(who, () => q(`select public.report_content($1, $2, $3, $4)`, [type, target, reason, details]))
@@ -60,7 +71,7 @@ const connect = async (from, to) => {
   return request_id
 }
 const contacts = async (who, others) => (await as(who, () => q(`select value from public.connection_contacts($1)`, [others]))).map((r) => r.value)
-const found = async (who, term) => (await as(who, () => q(`select user_id from public.search_people_external($1)`, [[term]]))).map((r) => r.user_id)
+const found = async (who, term) => (await asTrusted(who, () => q(`select user_id from public.search_people_external($1)`, [[term]]))).map((r) => r.user_id)
 const status = async (reqId) => (await q(`select status from public.connection_requests where id = $1`, [reqId]))[0].status
 const removeMember = (admin, community, user) => as(admin, () => q(`select public.remove_member($1, $2)`, [community, user]))
 const conn = {}
@@ -224,7 +235,11 @@ test('setup: x is connected and has requests both ways, in and outside R', async
   conn.f3 = (await send(U.f3, U.x)).request_id
   conn.both = await connect(U.both, U.x)
   conn.o1 = await connect(U.x, U.o1)
-  conn.q1 = await connect(U.x, U.q1) // across communities
+  conn.q1 = (await q(
+    `insert into public.connection_requests (from_user, to_user, status, responded_at, scope)
+     values ($1, $2, 'accepted', now(), 'cross_community') returning id`,
+    [U.x, U.q1],
+  ))[0].id // historical cross-community connection
   assert.deepEqual(await contacts(U.x, [U.f1]), ['+91 98450 22222'])
   assert.deepEqual(await contacts(U.f1, [U.x]), ['+91 98450 11111'])
   assert.equal(await status(conn.f2), 'pending')
@@ -263,6 +278,10 @@ test('across communities, the removed member and R\'s members can\'t find each o
   assert.ok((await found(U.x, 'tabla')).includes(U.q1))
   assert.ok((await found(U.q1, 'tabla')).includes(U.x))
   assert.ok((await found(U.r9, 'tabla')).includes(U.q1))
+  await assert.rejects(
+    as(U.x, () => q(`select user_id from public.search_people_external($1)`, [['tabla']])),
+    /permission denied/,
+  )
 })
 
 test('no connection request either way, by any route, including through a shared community', async () => {
@@ -272,7 +291,7 @@ test('no connection request either way, by any route, including through a shared
   await assert.rejects(send(U.both, U.x), /not_available/)
   await assert.rejects(send(U.x, U.f1), /not_available/)
   // The same answer as for anyone unavailable: nothing reveals the removal.
-  assert.equal((await send(U.x, U.q2)).outcome, 'sent', 'unrelated cross-community requests still work')
+  await assert.rejects(send(U.x, U.q2), /cross_community_approval_required/, 'cross-community requests await Phase C/F')
   assert.equal((await send(U.o1, U.z)).outcome, 'sent', 'other members of O are unaffected')
 })
 
@@ -305,14 +324,13 @@ test('reinstatement restores nothing; fresh requests follow the normal rules', a
   for (const key of ['f1', 'f2', 'f3', 'both']) assert.equal(await status(conn[key]), 'withdrawn', key)
   assert.deepEqual(await contacts(U.x, [U.f1, U.both]), [])
   assert.deepEqual(await contacts(U.f1, [U.x]), [])
+  assert.equal((await as(U.x, () => q(`select public.join_community('SAFER001') as c`)))[0].c, C.r)
   // No cooldown from the system-ended connection: a new request is sent and must be accepted again.
   const again = await send(U.x, U.both)
   assert.equal(again.outcome, 'sent')
   assert.deepEqual(await contacts(U.x, [U.both]), [], 'nothing until they accept')
   await respond(U.both, again.request_id)
   assert.deepEqual(await contacts(U.x, [U.both]), ['+91 98450 33333'])
-  assert.equal((await send(U.r9, U.x)).outcome, 'sent', 'across communities, as for anyone')
-  // Rejoining R works and the barrier doesn't come back.
-  assert.equal((await as(U.x, () => q(`select public.join_community('SAFER001') as c`)))[0].c, C.r)
+  assert.equal((await send(U.r9, U.x)).outcome, 'sent', 'the fresh request is now local to R')
   assert.equal((await send(U.x, U.f1)).outcome, 'sent')
 })

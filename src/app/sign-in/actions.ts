@@ -63,7 +63,7 @@ export async function sendEmailLink(_prev: EmailLinkState, formData: FormData): 
       status: "error",
       email,
       message: rateLimited
-        ? "Too many links requested. Please wait a minute and try again."
+        ? "Too many links requested. Please wait before requesting another."
         : "We couldn't send the link. Please check the address and try again.",
     };
   }

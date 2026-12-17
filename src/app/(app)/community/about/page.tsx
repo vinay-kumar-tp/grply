@@ -104,6 +104,24 @@ async function About() {
         )}
 
         {community.role === "admin" && (
+          <Link
+            href="/community/discovery"
+            className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-5 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-soft sm:p-6"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-600">
+              <Globe2 aria-hidden className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold">Discovery requests</span>
+              <span className="block text-sm text-ink-muted">
+                Review requests to search in {community.name}. Admins never see matching member identities.
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-subtle" />
+          </Link>
+        )}
+
+        {community.role === "admin" && (
           <DiscoverySettings
             communityName={community.name}
             initial={{ discovery: community.discoveryPolicy === "opted_in", showName: community.allowNameExternal }}
