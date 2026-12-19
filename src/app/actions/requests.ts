@@ -90,7 +90,7 @@ export async function createRequest(_prev: RequestFormState, formData: FormData)
 
   // Solo demo: a sample neighbour whose offering fits gives one labelled,
   // simulated reply, so a judge can try receiving help and solving.
-  if (viewer.isGuest && community.isSample) {
+  if (viewer.isGuest && community.isSample && community.role !== "admin") {
     const { error: demoError } = await supabase.rpc("demo_sample_reply", { p_request: data.id });
     if (demoError) console.error("[demo] sample reply failed:", demoError.message);
   }

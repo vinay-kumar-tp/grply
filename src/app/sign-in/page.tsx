@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
+import { ButtonLink } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { safeNextPath } from "@/lib/auth/safe-redirect";
 import { DEMO_INVITE_CODE } from "@/lib/demo";
@@ -17,6 +18,31 @@ const errorMessages: Record<string, string> = {
 };
 
 export default function SignInPage({ searchParams }: PageProps<"/sign-in">) {
+  return (
+    <Suspense fallback={<div className="mx-auto w-full max-w-sm px-4 py-10"><FormSkeleton /></div>}>
+      <SignInContent searchParams={searchParams} />
+    </Suspense>
+  );
+}
+
+async function SignInContent({ searchParams }: { searchParams: PageProps<"/sign-in">["searchParams"] }) {
+  const params = await searchParams;
+  if (process.env.GRPLY_PRIVATE_DEMO === "true" && params.account !== "1") {
+    return (
+      <div className="flex min-h-dvh flex-col items-center px-4 py-10 sm:justify-center">
+        <div className="w-full max-w-sm">
+          <Link href="/" className="mb-10 inline-flex rounded-xl"><Logo /></Link>
+          <h1 className="text-3xl font-extrabold tracking-tight">Explore the GRPLY demo</h1>
+          <p className="mt-2 text-[15px] text-ink-muted">No sign-in code is needed. Choose where to start.</p>
+          <div className="mt-8 flex flex-col gap-3 rounded-2xl border border-line bg-surface p-5 shadow-soft sm:p-6">
+            <ButtonLink href="/community/new" size="lg">Create a demo community</ButtonLink>
+            <ButtonLink href={`/j/${DEMO_INVITE_CODE}`} variant="secondary" size="lg">Explore a sample community</ButtonLink>
+          </div>
+          <p className="mt-4 text-sm text-ink-muted">Demo communities are private to your guest account. Use fictional details.</p>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-dvh flex-col items-center px-4 py-10 sm:justify-center">
       <div className="w-full max-w-sm">

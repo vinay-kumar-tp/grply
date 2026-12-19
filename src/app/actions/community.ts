@@ -25,7 +25,19 @@ export async function switchCommunity(formData: FormData) {
 /** Leave the guest demo: end the guest session and go back to the start. */
 export async function exitDemo() {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  const viewer = await getViewer();
+  if (viewer?.isGuest && process.env.GRPLY_PRIVATE_DEMO === "true") {
+    const { error } = await supabase.rpc("delete_guest_demo_communities");
+    if (error) {
+      console.error("[demo] could not remove private communities:", error.message);
+      redirect("/community?error=cleanup");
+    }
+  }
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    console.error("[demo] could not sign out:", error.message);
+    redirect("/j/BANYANDEMO?error=signout");
+  }
   (await cookies()).delete(CURRENT_COMMUNITY_COOKIE);
   redirect("/");
 }

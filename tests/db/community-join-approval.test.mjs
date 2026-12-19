@@ -119,6 +119,53 @@ t('guests cannot create communities and creators are capped at three', async () 
   assert.equal(capError, 'GRP09')
 })
 
+t('private guest community creation is opt-in and isolates each guest', async () => {
+  const guest = await mkUser(590010, { guest: true })
+  const otherGuest = await mkUser(590011, { guest: true })
+  const signedIn = await mkUser(590012)
+  const create = (user) => as(user, () => q(
+    `select public.create_guest_demo_community('Private Society', 'Demo', 'residential', 'HSR', 'Bengaluru') as id`,
+  ))
+  assert.equal(await code(create(guest)), '42501')
+  await trusted(() => q(`update private.demo_settings set guest_community_creation = true`))
+  try {
+    assert.equal(await code(create(signedIn)), '42501')
+    const [{ id: community }] = await create(guest)
+    const [{ invite_code: inviteCode, is_sample: sample, join_approval: approval }] =
+      await trusted(() => q(`select invite_code, is_sample, join_approval from public.communities where id = $1`, [community]))
+    assert.equal(sample, true)
+    assert.equal(approval, true)
+    assert.equal((await as(guest, () => q(`select id from public.communities where id = $1`, [community]))).length, 1)
+    assert.equal((await as(otherGuest, () => q(`select id from public.communities where id = $1`, [community]))).length, 0)
+    assert.equal((await as(signedIn, () => q(`select id from public.communities where id = $1`, [community]))).length, 0)
+    assert.equal((await as(otherGuest, () => q(`select * from public.preview_community($1)`, [inviteCode]))).length, 0)
+    assert.equal(await code(as(otherGuest, () => q(`select public.join_community($1)`, [inviteCode]))), 'GRP01')
+    assert.equal(await code(as(guest, () => q(
+      `update public.communities set discovery_policy = 'opted_in' where id = $1`, [community],
+    ))), '42501')
+    const [{ id: destination }] = await trusted(() => q(
+      `insert into public.communities (slug, name, is_sample, discovery_policy) values ('private-demo-destination', 'Sample destination', true, 'opted_in') returning id`,
+    ))
+    assert.equal(await code(as(guest, () => q(
+      `select public.submit_community_discovery_request($1, $2, 'Find tutor', 'tutors', 'Looking for a maths tutor', null)`,
+      [community, destination],
+    ))), '42501')
+    const [{ id: request }] = await as(guest, () => q(
+      `insert into public.requests (community_id, author_id, title, category_slug) values ($1, $2, 'Need a tutor', 'tutors') returning id`,
+      [community, guest],
+    ))
+    assert.equal((await as(otherGuest, () => q(`select * from public.preview_request($1)`, [request]))).length, 0)
+    const [{ id: otherCommunity }] = await create(otherGuest)
+    assert.equal(await code(as(signedIn, () => q(`select public.delete_guest_demo_communities()`))), '42501')
+    assert.equal((await as(guest, () => q(`select public.delete_guest_demo_communities() as count`)))[0].count, 1)
+    assert.equal((await trusted(() => q(`select id from public.communities where id = $1`, [community]))).length, 0)
+    assert.equal((await trusted(() => q(`select id from public.requests where id = $1`, [request]))).length, 0)
+    assert.equal((await trusted(() => q(`select id from public.communities where id = $1`, [otherCommunity]))).length, 1)
+  } finally {
+    await trusted(() => q(`update private.demo_settings set guest_community_creation = false`))
+  }
+})
+
 t('direct join is blocked for approval communities', async () => {
   const f = await fixture()
   const error = await code(as(f.member, () => q(`select public.join_community($1)`, [f.inviteCode])))

@@ -426,6 +426,8 @@ test('policy helpers are not exposed as public API functions', async () => {
       'connection_people',
       'count_pending_join_requests',
       'create_community',
+      'create_guest_demo_community',
+      'delete_guest_demo_communities',
       'demand_pulse',
       'demo_sample_connection_request',
       'demo_sample_connection_response',

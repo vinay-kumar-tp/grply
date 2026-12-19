@@ -27,6 +27,8 @@ const errors: Record<string, string> = {
   "demo-only": "This is a demo community. Explore it as a guest instead.",
   "guest-real": "Guests can only explore the demo. Exit the demo and sign in to join a real community.",
   guest: "We couldn't start the demo just now. Please try again.",
+  cleanup: "We couldn't remove your private demo communities, so your session is still active. Please try again.",
+  signout: "We couldn't end your session. Please try again. Any private demo communities were already removed.",
   removed: "You can't join this community. Please contact its admin.",
   failed: "Something went wrong while joining. Please try again.",
 };
@@ -152,7 +154,7 @@ async function Invite({
                     Open {community.name}
                   </Button>
                 </form>
-                {viewer?.isGuest && community.is_sample && (
+                {viewer?.isGuest && community.is_sample && membership.role !== "admin" && (
                   <form action={startGuestDemo}>
                     <input type="hidden" name="code" value={code} />
                     <input type="hidden" name="fresh" value="1" />

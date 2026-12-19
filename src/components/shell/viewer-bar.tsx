@@ -18,6 +18,7 @@ export async function GuestBanner() {
         <p className="min-w-0 flex-1 text-sm text-marigold-800">
           <span className="font-semibold">You&apos;re exploring a demo.</span> Everyone here is a sample
           neighbour. Nothing you add is shown to anyone else.
+          {viewer.communities.some((c) => c.isSample && c.role === "admin") && " Exiting deletes your private demo communities."}
         </p>
         <form action={exitDemo}>
           <button

@@ -12,7 +12,7 @@ const kinds = [
   { value: "marketplace", label: "Buy & sell community" },
 ];
 
-export function CreateCommunityForm() {
+export function CreateCommunityForm({ isPrivateDemo = false }: { isPrivateDemo?: boolean }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(createCommunity, { status: "idle" });
 
   return (
@@ -45,8 +45,9 @@ export function CreateCommunityForm() {
       </Field>
 
       <p className="rounded-2xl bg-primary-50 px-4 py-3 text-sm text-primary-800">
-        New communities are <strong>approval-only</strong>: people who use your link or code send a request, and you accept or
-        reject each one.
+        {isPrivateDemo
+          ? "This private demo community cannot be joined by others. Use fictional details only. Exiting the demo deletes it."
+          : <>New communities are <strong>approval-only</strong>: people who use your link or code send a request, and you accept or reject each one.</>}
       </p>
 
       {state.status === "error" && (

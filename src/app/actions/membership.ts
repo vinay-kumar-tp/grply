@@ -6,11 +6,24 @@ import { redirect } from "next/navigation";
 import { getViewer } from "@/lib/data/viewer";
 import { CURRENT_COMMUNITY_COOKIE } from "@/lib/demo";
 import { MAX_UPLOAD_ROWS, type RosterRow } from "@/lib/roster/parse";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
 export type ActionState = { status: "idle" } | { status: "saved"; message: string; at: number } | { status: "error"; message: string };
 
 const KINDS = ["residential", "interest", "marketplace", "professional"] as const;
+
+export async function startGuestCommunityDemo() {
+  if (process.env.GRPLY_PRIVATE_DEMO !== "true") redirect("/sign-in");
+  if (!isSupabaseConfigured()) redirect("/community/new?error=not-configured");
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) {
+    const { error } = await supabase.auth.signInAnonymously();
+    if (error) redirect("/community/new?error=guest");
+  }
+  redirect("/community/new");
+}
 
 const requestErrors: Record<string, string> = {
   GRP01: "That invite code isn't valid any more. Ask the admin for a new link.",
@@ -36,10 +49,12 @@ export async function createCommunity(_prev: ActionState, formData: FormData): P
 
   const viewer = await getViewer();
   if (!viewer) return { status: "error", message: "Your session has ended. Please sign in again." };
-  if (viewer.isGuest) return { status: "error", message: "Guests can't create communities. Sign in with your email first." };
+  if (viewer.isGuest && process.env.GRPLY_PRIVATE_DEMO !== "true") {
+    return { status: "error", message: "Guests can't create communities. Sign in with your email first." };
+  }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("create_community", {
+  const { data, error } = await supabase.rpc(viewer.isGuest ? "create_guest_demo_community" : "create_community", {
     p_name: name,
     p_description: description,
     p_kind: kind,
@@ -48,6 +63,9 @@ export async function createCommunity(_prev: ActionState, formData: FormData): P
   });
   if (error || !data) {
     if (error?.code === "GRP09") return { status: "error", message: "You can create up to 3 communities for now." };
+    if (viewer.isGuest && error?.code === "42501") {
+      return { status: "error", message: "Demo community creation isn't enabled on this copy of GRPLY." };
+    }
     return { status: "error", message: "We couldn't create the community. Please try again." };
   }
 

@@ -799,6 +799,12 @@ isOneToOne: false
 "create_community":
 { Args: { "p_city": string,"p_description": string,"p_kind": string,"p_locality": string,"p_name": string }; Returns: string
                            },
+"create_guest_demo_community":
+{ Args: { "p_city": string,"p_description": string,"p_kind": string,"p_locality": string,"p_name": string }; Returns: string
+                           },
+"delete_guest_demo_communities":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
 "demand_pulse":
 { Args: { "p_community": string,"p_days": number }; Returns: {
               "band": string,"category_label": string,"category_slug": string,"rank": number,"section": string

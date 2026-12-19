@@ -86,6 +86,9 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/community">["s
           <ButtonLink href="/community/samples" variant="secondary" size="sm" icon={<Compass aria-hidden className="size-4" />}>
             Browse sample communities
           </ButtonLink>
+          {process.env.GRPLY_PRIVATE_DEMO === "true" && (
+            <ButtonLink href="/community/new" variant="secondary" size="sm">Create a demo community</ButtonLink>
+          )}
         </div>
       )}
       {params.deleted === "1" && (
@@ -94,6 +97,11 @@ async function Feed({ searchParams }: { searchParams: PageProps<"/community">["s
             <span className="font-semibold">Request deleted.</span> It no longer appears anywhere in GRPLY.
           </Notice>
         </div>
+      )}
+      {params.error === "cleanup" && (
+        <p role="alert" className="mb-5 rounded-xl bg-danger-50 px-4 py-3 text-sm text-danger-700">
+          We couldn&apos;t remove your private demo communities, so your session is still active. Please try exiting again.
+        </p>
       )}
 
       {feedCategories.length > 0 && (

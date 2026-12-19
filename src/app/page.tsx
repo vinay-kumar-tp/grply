@@ -26,20 +26,23 @@ const steps = [
 ];
 
 export default function LandingPage() {
+  const privateDemo = process.env.GRPLY_PRIVATE_DEMO === "true";
   return (
     <div className="min-h-dvh overflow-x-clip">
       <header className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:h-20 md:px-8">
         <Link href="/" className="rounded-xl">
           <Logo />
         </Link>
-        <nav className="flex items-center gap-1">
-          <ButtonLink href="/sign-in?next=/business" variant="ghost" size="sm" icon={<Building2 aria-hidden className="size-4" />}>
-            For businesses
-          </ButtonLink>
-          <ButtonLink href="/sign-in" variant="ghost" size="sm">
-            Sign in
-          </ButtonLink>
-        </nav>
+        {!privateDemo && (
+          <nav className="flex items-center gap-1">
+            <ButtonLink href="/sign-in?next=/business" variant="ghost" size="sm" icon={<Building2 aria-hidden className="size-4" />}>
+              For businesses
+            </ButtonLink>
+            <ButtonLink href="/sign-in" variant="ghost" size="sm">
+              Sign in
+            </ButtonLink>
+          </nav>
+        )}
       </header>
 
       <main>
@@ -58,15 +61,16 @@ export default function LandingPage() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href={`/j/${DEMO_INVITE_CODE}`} size="lg" icon={<FlaskConical aria-hidden className="size-5" />}>
-                Try the demo
+                {privateDemo ? "Explore a sample community" : "Try the demo"}
               </ButtonLink>
-              <ButtonLink href="/sign-in" variant="secondary" size="lg">
-                Sign in
+              <ButtonLink href={privateDemo ? "/community/new" : "/sign-in"} variant="secondary" size="lg">
+                {privateDemo ? "Create a demo community" : "Sign in"}
               </ButtonLink>
             </div>
             <p className="mt-4 text-sm text-ink-muted">
-              The demo opens a sample society as a guest, with no sign-up. Got a real invite? Open the link your
-              society shared on WhatsApp.
+              {privateDemo
+                ? "Explore sample communities or create your own private demo, without a sign-in code."
+                : "The demo opens a sample society as a guest, with no sign-up. Got a real invite? Open the link your society shared on WhatsApp."}
             </p>
           </div>
 

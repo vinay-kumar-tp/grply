@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ChevronRight, Flag, Globe2, Lock, Megaphone, Plus, UserPlus } from "lucide-react";
+import { CheckCircle2, ChevronRight, Flag, Globe2, Lock, Megaphone, Plus, UserPlus } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Suspense } from "react";
@@ -7,6 +7,7 @@ import { CommunityTop } from "@/components/community/community-top";
 import { DiscoverySettings } from "@/components/community/discovery-settings";
 import { InviteCard } from "@/components/community/invite-card";
 import { NoCommunity, SignedOut } from "@/components/community/no-community";
+import { Notice } from "@/components/ui/notice";
 import { Skeleton } from "@/components/ui/skeleton";
 import { countOpenReported } from "@/lib/data/moderation";
 import { countMembers } from "@/lib/data/people";
@@ -22,21 +23,22 @@ const kindLabels: Record<string, string> = {
   professional: "Professional network",
 };
 
-export default function AboutPage() {
+export default function AboutPage({ searchParams }: PageProps<"/community/about">) {
   return (
     <Suspense fallback={<Skeleton className="h-96 w-full rounded-3xl" />}>
-      <About />
+      <About searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function About() {
+async function About({ searchParams }: { searchParams: PageProps<"/community/about">["searchParams"] }) {
   const viewer = await getViewer();
   if (!viewer) return <SignedOut />;
   if (!viewer.current) return <NoCommunity />;
 
   const community = viewer.current;
   const isRealAdmin = community.role === "admin" && !community.isSample;
+  const isPrivateDemo = viewer.isGuest && community.isSample && community.role === "admin";
   const [memberCount, openReports, pendingJoins] = await Promise.all([
     countMembers(community.id),
     isRealAdmin ? countOpenReported(community.id) : Promise.resolve(0),
@@ -46,12 +48,18 @@ async function About() {
   ]);
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
   const inviteUrl = `${site}/j/${community.inviteCode}`;
-  const qrSvg = await QRCode.toString(inviteUrl, { type: "svg", margin: 1, color: { dark: "#1b1a17", light: "#ffffff" } });
+  const qrSvg = isPrivateDemo ? null : await QRCode.toString(inviteUrl, { type: "svg", margin: 1, color: { dark: "#1b1a17", light: "#ffffff" } });
 
   return (
     <>
       <CommunityTop community={community} memberCount={memberCount} active="about" />
       <div className="flex flex-col gap-6">
+        {(await searchParams).created === "1" && (
+          <Notice tone="success" icon={CheckCircle2}>
+            <span className="font-semibold">{isPrivateDemo ? "Demo community created." : "Community created."}</span>
+            {" "}{isPrivateDemo ? "You are its only member." : "You are its admin."}
+          </Notice>
+        )}
         <section>
           <p className="text-xs font-semibold uppercase tracking-wider text-primary-700">
             {kindLabels[community.kind] ?? "Community"} · {community.city}
@@ -61,13 +69,20 @@ async function About() {
           )}
         </section>
 
-        <InviteCard
-          communityName={community.name}
-          inviteUrl={inviteUrl}
-          inviteCode={community.inviteCode}
-          qrSvg={qrSvg}
-          isSample={community.isSample}
-        />
+        {qrSvg ? (
+          <InviteCard
+            communityName={community.name}
+            inviteUrl={inviteUrl}
+            inviteCode={community.inviteCode}
+            qrSvg={qrSvg}
+            isSample={community.isSample}
+          />
+        ) : (
+          <p className="rounded-2xl bg-primary-50 px-4 py-3 text-sm text-primary-800">
+            This private demo community cannot invite other people or receive discovery requests. Its details are stored
+            in the demo database, so use fictional information.
+          </p>
+        )}
 
         {isRealAdmin && (
           <Link
@@ -109,7 +124,7 @@ async function About() {
           </Link>
         )}
 
-        {community.role === "admin" && (
+        {community.role === "admin" && !isPrivateDemo && (
           <Link
             href="/community/promotions"
             className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-5 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-soft sm:p-6"
@@ -127,7 +142,7 @@ async function About() {
           </Link>
         )}
 
-        {community.role === "admin" && (
+        {community.role === "admin" && !isPrivateDemo && (
           <Link
             href="/community/discovery"
             className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-5 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-soft sm:p-6"
@@ -145,7 +160,7 @@ async function About() {
           </Link>
         )}
 
-        {community.role === "admin" && (
+        {community.role === "admin" && !isPrivateDemo && (
           <DiscoverySettings
             communityName={community.name}
             initial={{ discovery: community.discoveryPolicy === "opted_in", showName: community.allowNameExternal }}
@@ -178,7 +193,7 @@ async function About() {
           </p>
         </section>
 
-        {!viewer.isGuest && (
+        {(!viewer.isGuest || process.env.GRPLY_PRIVATE_DEMO === "true") && (
           <Link href="/community/new" className="inline-flex items-center gap-2 self-start text-sm font-semibold text-primary-700 hover:underline">
             <Plus aria-hidden className="size-4" />
             Create another community

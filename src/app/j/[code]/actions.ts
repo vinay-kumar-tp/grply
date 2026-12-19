@@ -70,7 +70,20 @@ export async function startGuestDemo(formData: FormData) {
   const fresh = formData.get("fresh") === "1";
 
   if (!isGuest || fresh) {
-    if (data?.claims) await supabase.auth.signOut();
+    if (isGuest && process.env.GRPLY_PRIVATE_DEMO === "true") {
+      const { error } = await supabase.rpc("delete_guest_demo_communities");
+      if (error) {
+        console.error("[demo] could not remove private communities:", error.message);
+        redirect(`/j/${code}?error=cleanup`);
+      }
+    }
+    if (data?.claims) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        console.error("[demo] could not sign out:", error.message);
+        redirect(`/j/${code}?error=signout`);
+      }
+    }
     (await cookies()).delete(CURRENT_COMMUNITY_COOKIE);
     const { error } = await supabase.auth.signInAnonymously();
     if (error) redirect(`/j/${code}?error=guest`);

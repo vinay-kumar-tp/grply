@@ -49,6 +49,25 @@ The rules are enforced in SQL and tested in `tests/db/guest-demo.test.mjs`:
 - Guests never see other guests, so every judge or tester gets a clean run.
 - Every sample person and community carries a **Sample** badge, and sample people can't be contacted.
 
+### Private guest community creation
+
+This optional showcase feature is **off by default** and is intended only for a separate, fictional demo project.
+After applying the private guest communities migration to that project, a database administrator can enable it with:
+
+```sql
+update private.demo_settings set guest_community_creation = true where id = true;
+```
+
+Set `GRPLY_PRIVATE_DEMO=true` on the demo application and redeploy. Leave both settings disabled on real-user
+projects. Anonymous sign-ins must be enabled. Guests can create up to three private demo communities, but cannot
+invite other people into them or use them for cross-community discovery. The other admin, business and multi-role
+workflows are not implemented for this private demo.
+
+Exiting or restarting the guest demo deletes the guest's private demo communities and their contents. Closing a
+browser without exiting does not automatically delete them. Guest accounts and other demo activity can also remain
+in the database. Use fictional details only and arrange retention and cleanup before sharing the demo widely. This
+is not a production-ready or fully session-only sandbox.
+
 ---
 
 ## Hosted project (for real users and the pilot)
@@ -59,7 +78,9 @@ The rules are enforced in SQL and tested in `tests/db/guest-demo.test.mjs`:
 3. Never put the **service-role / secret** key in this app or in any `NEXT_PUBLIC_` variable.
 
 ### 2. Apply the database schema and the demo data
-- **Supabase CLI (recommended):** `npx supabase link --project-ref <ref>` then `npx supabase db push`.
+- **Supabase CLI (recommended):** link the intended project with `npx supabase link --project-ref <ref>`.
+  Preview with `npx supabase db push --remote --dry-run --skip-vault`, verify the project and migration list,
+  then apply with `npx supabase db push --remote --skip-vault`. Without `--remote`, the current CLI targets local.
 - **Or the SQL editor:** run every file in `supabase/migrations/` **in filename order**.
 
 Then, for the guest demo, run `supabase/seed.sql` once in the SQL editor. It only creates fictional sample communities and people. Running it twice duplicates the sample offerings.
