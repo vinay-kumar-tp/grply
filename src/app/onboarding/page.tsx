@@ -51,6 +51,7 @@ async function Onboarding() {
           visibility: o.visibility,
         })),
         discoverable: viewer.current.discoverable,
+        previewInCommunitySearch: viewer.current.previewInCommunitySearch,
         searchable: viewer.profile.discoverable,
         shareContact: details.contact?.shareWithConnections ?? false,
         promotionsEnabled: true,

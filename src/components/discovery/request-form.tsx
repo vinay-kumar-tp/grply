@@ -39,12 +39,14 @@ export function DiscoveryRequestPanel({
   categories,
   requests,
   unlockData,
+  selectedDestination,
 }: {
   query: string;
   destinations: DiscoveryDestination[];
   categories: DiscoveryCategory[];
   requests: DiscoveryRequest[];
   unlockData: Record<string, DiscoveryUnlockPanelData>;
+  selectedDestination?: string;
 }) {
   const [state, formAction, pending] = useActionState(submitDiscoveryRequest, initialState);
 
@@ -73,14 +75,16 @@ export function DiscoveryRequestPanel({
 
         {destinations.length > 0 ? (
           <>
-            <Field label="Community">
+            <Field key={selectedDestination} label="Community">
               {({ id, ...props }) => (
                 <select
                   {...props}
                   id={id}
                   name="destination"
                   required
-                  defaultValue=""
+                  defaultValue={destinations.some((destination) => destination.community_id === selectedDestination)
+                    ? selectedDestination
+                    : ""}
                   className="h-12 w-full rounded-xl border border-line-strong bg-surface px-4 text-base text-ink focus:border-primary-500 focus:outline-none focus:ring-4 focus:ring-primary-500/15"
                 >
                   <option value="" disabled>

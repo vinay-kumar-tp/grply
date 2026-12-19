@@ -11,8 +11,8 @@ import { SignInForm } from "./sign-in-form";
 export const metadata: Metadata = { title: "Sign in" };
 
 const errorMessages: Record<string, string> = {
-  google: "Google sign-in didn't work. Please try again, or use an email link.",
-  link: "That sign-in link has expired or was already used. Request a new one below.",
+  google: "Google sign-in didn't work. Please try again, or use your email.",
+  link: "That sign-in link has expired or was already used. Please request a new code.",
   "not-configured": "Sign-in isn't connected yet. Please try again later.",
 };
 
@@ -87,11 +87,7 @@ async function SignInPanel({ searchParams }: { searchParams: PageProps<"/sign-in
       )}
       {isLocalSupabase && (
         <p className="mb-5 text-sm text-ink-muted">
-          Local testing only: sign-in emails are captured, not sent to Gmail. Open{" "}
-          <a href="http://127.0.0.1:54324" target="_blank" rel="noreferrer" className="font-semibold text-primary-700 underline">
-            Mailpit
-          </a>{" "}
-          to get your link.
+          Local testing: the code is emailed through the SMTP account set in supabase/.env.
         </p>
       )}
       <SignInForm next={next} isLocalSupabase={isLocalSupabase} />

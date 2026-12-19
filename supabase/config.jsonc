@@ -272,16 +272,16 @@
       // Number of seconds before the email OTP expires (defaults to 1 hour).
       "otp_expiry": 3600,
 
-      // Use a production-ready SMTP server
-      // "smtp": {
-      //   "enabled": true,
-      //   "host": "smtp.sendgrid.net",
-      //   "port": 587,
-      //   "user": "apikey",
-      //   "pass": "env(SENDGRID_API_KEY)",
-      //   "admin_email": "admin@email.com",
-      //   "sender_name": "Admin"
-      // },
+      // Real email delivery through Gmail SMTP. Secrets live in supabase/.env (gitignored).
+      "smtp": {
+        "enabled": true,
+        "host": "smtp.gmail.com",
+        "port": 587,
+        "user": "env(SUPABASE_AUTH_SMTP_USER)",
+        "pass": "env(SUPABASE_AUTH_SMTP_PASS)",
+        "admin_email": "env(SUPABASE_AUTH_SMTP_USER)",
+        "sender_name": "GRPLY"
+      },
 
       // Magic link uses token_hash so it works in any browser (see docs/SETUP.md).
       "template": {
@@ -311,12 +311,6 @@
       "template": "Your code is {{ .Code }}",
       // Controls the minimum amount of time that must pass before sending another sms otp.
       "max_frequency": "5s",
-
-      // Use pre-defined map of phone number to OTP for testing.
-      // Keys are the phone number with country code and without the + prefix.
-      // "test_otp": {
-      //   "14152127777": "123456"
-      // },
 
       // Configure one of the supported SMS providers: `twilio`, `twilio_verify`, `messagebird`, `textlocal`, `vonage`.
       "twilio": {

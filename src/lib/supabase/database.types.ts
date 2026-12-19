@@ -123,16 +123,36 @@ isOneToOne: false
                   Relationships: [
 
                   ]
-                },"community_discovery_requests": {
+                },"communities": {
                   Row: {
-                    "category_slug": string,"collaboration_details": string | null,"created_at": string,"destination_community_id": string,"grant_expires_at": string | null,"id": string,"purpose": string,"requester_id": string,"response_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source_community_id": string,"status": Database["public"]['Enums']["discovery_request_status"],"requirement": string,"updated_at": string
+                    "allow_name_external": boolean,"city": string,"cover_url": string | null,"created_at": string,"created_by": string | null,"description": string | null,"discovery_policy": Database["public"]['Enums']["discovery_policy"],"id": string,"invite_code": string,"is_sample": boolean,"join_approval": boolean,"kind": string,"locality": string | null,"name": string,"slug": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "category_slug": string,"collaboration_details"?: string | null,"created_at"?: string,"destination_community_id": string,"grant_expires_at"?: string | null,"id"?: string,"purpose": string,"requester_id": string,"response_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source_community_id": string,"status"?: Database["public"]['Enums']["discovery_request_status"],"requirement": string,"updated_at"?: string
+                    "allow_name_external"?: boolean,"city"?: string,"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discovery_policy"?: Database["public"]['Enums']["discovery_policy"],"id"?: string,"invite_code"?: string,"is_sample"?: boolean,"join_approval"?: boolean,"kind"?: string,"locality"?: string | null,"name": string,"slug": string
                   }
                   Update: {
-                    "category_slug"?: string,"collaboration_details"?: string | null,"created_at"?: string,"destination_community_id"?: string,"grant_expires_at"?: string | null,"id"?: string,"purpose"?: string,"requester_id"?: string,"response_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source_community_id"?: string,"status"?: Database["public"]['Enums']["discovery_request_status"],"requirement"?: string,"updated_at"?: string
+                    "allow_name_external"?: boolean,"city"?: string,"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discovery_policy"?: Database["public"]['Enums']["discovery_policy"],"id"?: string,"invite_code"?: string,"is_sample"?: boolean,"join_approval"?: boolean,"kind"?: string,"locality"?: string | null,"name"?: string,"slug"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "communities_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"community_discovery_requests": {
+                  Row: {
+                    "category_slug": string,"collaboration_details": string | null,"created_at": string,"destination_community_id": string,"grant_expires_at": string | null,"id": string,"purpose": string,"requester_id": string,"requirement": string,"response_note": string | null,"reviewed_at": string | null,"reviewed_by": string | null,"source_community_id": string,"status": Database["public"]['Enums']["discovery_request_status"],"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "category_slug": string,"collaboration_details"?: string | null,"created_at"?: string,"destination_community_id": string,"grant_expires_at"?: string | null,"id"?: string,"purpose": string,"requester_id": string,"requirement": string,"response_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source_community_id": string,"status"?: Database["public"]['Enums']["discovery_request_status"],"updated_at"?: string
+                  }
+                  Update: {
+                    "category_slug"?: string,"collaboration_details"?: string | null,"created_at"?: string,"destination_community_id"?: string,"grant_expires_at"?: string | null,"id"?: string,"purpose"?: string,"requester_id"?: string,"requirement"?: string,"response_note"?: string | null,"reviewed_at"?: string | null,"reviewed_by"?: string | null,"source_community_id"?: string,"status"?: Database["public"]['Enums']["discovery_request_status"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -167,21 +187,33 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"communities": {
+                },"community_join_requests": {
                   Row: {
-                    "allow_name_external": boolean,"city": string,"cover_url": string | null,"created_at": string,"created_by": string | null,"description": string | null,"discovery_policy": Database["public"]['Enums']["discovery_policy"],"id": string,"invite_code": string,"is_sample": boolean,"kind": string,"locality": string | null,"name": string,"slug": string
+                    "community_id": string,"created_at": string,"decided_at": string | null,"decided_by": string | null,"id": string,"note": string | null,"phone": string,"roster_entry_id": string | null,"status": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "allow_name_external"?: boolean,"city"?: string,"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discovery_policy"?: Database["public"]['Enums']["discovery_policy"],"id"?: string,"invite_code"?: string,"is_sample"?: boolean,"kind"?: string,"locality"?: string | null,"name": string,"slug": string
+                    "community_id": string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"note"?: string | null,"phone": string,"roster_entry_id"?: string | null,"status"?: string,"user_id": string
                   }
                   Update: {
-                    "allow_name_external"?: boolean,"city"?: string,"cover_url"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"discovery_policy"?: Database["public"]['Enums']["discovery_policy"],"id"?: string,"invite_code"?: string,"is_sample"?: boolean,"kind"?: string,"locality"?: string | null,"name"?: string,"slug"?: string
+                    "community_id"?: string,"created_at"?: string,"decided_at"?: string | null,"decided_by"?: string | null,"id"?: string,"note"?: string | null,"phone"?: string,"roster_entry_id"?: string | null,"status"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "communities_created_by_fkey"
-      columns: ["created_by"]
+      foreignKeyName: "community_join_requests_community_id_fkey"
+      columns: ["community_id"]
+isOneToOne: false
+      referencedRelation: "communities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "community_join_requests_decided_by_fkey"
+      columns: ["decided_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "community_join_requests_user_id_fkey"
+      columns: ["user_id"]
 isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
@@ -224,6 +256,12 @@ isOneToOne: true
       columns: ["context_community_id"]
 isOneToOne: false
       referencedRelation: "communities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "connection_requests_context_discovery_request_id_fkey"
+      columns: ["context_discovery_request_id"]
+isOneToOne: false
+      referencedRelation: "community_discovery_requests"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "connection_requests_context_offering_id_fkey"
@@ -389,14 +427,14 @@ isOneToOne: true
                   ]
                 },"memberships": {
                   Row: {
-                    "community_id": string,"discoverable_externally": boolean,"joined_at": string,"role": Database["public"]['Enums']["membership_role"],"user_id": string
+                    "community_id": string,"discoverable_externally": boolean,"joined_at": string,"preview_in_community_search": boolean,"role": Database["public"]['Enums']["membership_role"],"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "community_id": string,"discoverable_externally"?: boolean,"joined_at"?: string,"role"?: Database["public"]['Enums']["membership_role"],"user_id": string
+                    "community_id": string,"discoverable_externally"?: boolean,"joined_at"?: string,"preview_in_community_search"?: boolean,"role"?: Database["public"]['Enums']["membership_role"],"user_id": string
                   }
                   Update: {
-                    "community_id"?: string,"discoverable_externally"?: boolean,"joined_at"?: string,"role"?: Database["public"]['Enums']["membership_role"],"user_id"?: string
+                    "community_id"?: string,"discoverable_externally"?: boolean,"joined_at"?: string,"preview_in_community_search"?: boolean,"role"?: Database["public"]['Enums']["membership_role"],"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -711,6 +749,12 @@ isOneToOne: false
               "approval_status": string,"campaign_id": string,"campaign_status": string,"clicks": number,"community_id": string,"community_name": string,"end_date": string,"headline": string,"impressions": number,"internal_name": string,"is_demo": boolean,"start_date": string
             }[]
                            },
+"cancel_join_request":
+{ Args: { "p_request": string }; Returns: undefined
+                           },
+"clear_community_roster":
+{ Args: { "p_community": string }; Returns: number
+                           },
 "community_hidden_content":
 { Args: { "p_community": string }; Returns: {
               "author_name": string,"body": string,"content_id": string,"content_type": Database["public"]['Enums']["report_target"],"reply_kind": Database["public"]['Enums']["reply_kind"],"request_hidden": boolean,"request_id": string,"request_title": string
@@ -722,7 +766,7 @@ isOneToOne: false
             }[]
                            },
 "community_network_familiarity":
-{ Args: { "p_request": string }; Returns: string | null
+{ Args: { "p_request": string }; Returns: string
                            },
 "community_promotion_reviews":
 { Args: { "p_community": string }; Returns: {
@@ -734,6 +778,11 @@ isOneToOne: false
               "closed_when": string,"details": string,"open_reports_on_target": number,"reason": Database["public"]['Enums']["report_reason"],"report_id": string,"reported_when": string,"status": Database["public"]['Enums']["report_status"],"target_excerpt": string,"target_hidden": boolean,"target_id": string,"target_person_id": string,"target_person_is_admin": boolean,"target_person_is_member": boolean,"target_person_name": string,"target_request_id": string,"target_title": string,"target_type": Database["public"]['Enums']["report_target"]
             }[]
                            },
+"community_roster_summary":
+{ Args: { "p_community": string }; Returns: {
+              "entry_count": number,"last_import_at": string
+            }[]
+                           },
 "connection_contacts":
 { Args: { "p_users": (string)[] }; Returns: {
               "method": Database["public"]['Enums']["contact_method"],"user_id": string,"value": string
@@ -743,6 +792,12 @@ isOneToOne: false
 { Args: { "p_users": (string)[] }; Returns: {
               "avatar_url": string,"display_name": string,"user_id": string
             }[]
+                           },
+"count_pending_join_requests":
+{ Args: { "p_community": string }; Returns: number
+                           },
+"create_community":
+{ Args: { "p_city": string,"p_description": string,"p_kind": string,"p_locality": string,"p_name": string }; Returns: string
                            },
 "demand_pulse":
 { Args: { "p_community": string,"p_days": number }; Returns: {
@@ -764,16 +819,6 @@ isOneToOne: false
 "discovery_match_available":
 { Args: { "p_request": string }; Returns: boolean
                            },
-"get_discovery_unlock_quote":
-{ Args: { "p_request": string }; Returns: {
-              "charged": boolean,"credit_balance": number | null,"match_available": boolean,"state": string,"unlock_price": number,"unlocked_until": string | null
-            }[]
-                           },
-"get_unlocked_discovery_profiles":
-{ Args: { "p_request": string }; Returns: {
-              "avatar_url": string | null,"candidate_id": string,"display_name": string,"headline": string | null,"locality": string | null,"match_reason": string,"network_familiarity": string | null,"offering_id": string,"offering_kind": Database["public"]['Enums']["offering_kind"],"offering_label": string
-            }[]
-                           },
 "eligible_home_promotions":
 { Args: { "p_community": string,"p_today"?: string }; Returns: {
               "business_id": string,"business_logo_url": string,"business_name": string,"campaign_id": string,"category_label": string,"category_slug": string,"creative_url": string,"description": string,"destination_type": string,"destination_url": string,"headline": string,"is_sample": boolean,"match_reason": string,"offer_text": string,"promoted_item": string,"service_area": string
@@ -789,29 +834,62 @@ isOneToOne: false
               "business_id": string,"business_logo_url": string,"business_name": string,"campaign_id": string,"category_label": string,"category_slug": string,"creative_url": string,"description": string,"destination_type": string,"destination_url": string,"headline": string,"is_sample": boolean,"match_reason": string,"offer_text": string,"promoted_item": string,"service_area": string
             }[]
                            },
+"get_discovery_unlock_quote":
+{ Args: { "p_request": string }; Returns: {
+              "charged": boolean,"credit_balance": number,"match_available": boolean,"state": string,"unlock_price": number,"unlocked_until": string
+            }[]
+                           },
+"get_unlocked_discovery_profiles":
+{ Args: { "p_request": string }; Returns: {
+              "avatar_url": string,"candidate_id": string,"display_name": string,"headline": string,"locality": string,"match_reason": string,"network_familiarity": string,"offering_id": string,"offering_kind": Database["public"]['Enums']["offering_kind"],"offering_label": string
+            }[]
+                           },
 "helped_neighbours":
 { Args: { "p_user": string }; Returns: number
+                           },
+"import_community_roster":
+{ Args: { "p_attest": boolean,"p_community": string,"p_rows": Json }; Returns: {
+              "duplicate_count": number,"inserted_count": number,"invalid_count": number,"updated_count": number
+            }[]
+                           },
+"invite_join_mode":
+{ Args: { "p_code": string }; Returns: string
                            },
 "join_community":
 { Args: { "p_code": string }; Returns: string
                            },
 "list_community_discovery_requests":
 { Args: { "p_destination": string }; Returns: {
-              "category_label": string,"category_slug": string,"collaboration_details": string | null,"created_at": string,"grant_expires_at": string | null,"purpose": string,"request_id": string,"requester_avatar_url": string | null,"requester_display_name": string,"requester_headline": string | null,"requester_locality": string | null,"requirement": string,"response_note": string | null,"status": Database["public"]['Enums']["discovery_request_status"]
+              "category_label": string,"category_slug": string,"collaboration_details": string,"created_at": string,"grant_expires_at": string,"purpose": string,"request_id": string,"requester_avatar_url": string,"requester_display_name": string,"requester_headline": string,"requester_locality": string,"requirement": string,"response_note": string,"status": Database["public"]['Enums']["discovery_request_status"]
+            }[]
+                           },
+"list_community_roster":
+{ Args: { "p_community": string,"p_search"?: string }; Returns: {
+              "entry_id": string,"full_name": string,"is_member": boolean,"phone": string
             }[]
                            },
 "list_discovery_destination_communities":
 { Args: { "p_source": string }; Returns: {
-              "category": string | null,"community_id": string,"description": string | null,"kind": string,"locality": string | null,"name": string
+              "category": string,"community_id": string,"description": string,"kind": string,"locality": string,"name": string
+            }[]
+                           },
+"list_join_requests":
+{ Args: { "p_community": string }; Returns: {
+              "avatar_url": string,"created_at": string,"decided_at": string,"display_name": string,"headline": string,"locality": string,"note": string,"phone_hint": string,"request_id": string,"roster_already_claimed": boolean,"roster_match": boolean,"roster_name": string,"status": string,"via_community_name": string,"via_discovery": boolean
+            }[]
+                           },
+"my_community_discovery_requests":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "category_label": string,"category_slug": string,"collaboration_details": string,"created_at": string,"destination_community_id": string,"destination_invite_code": string,"destination_name": string,"grant_expires_at": string,"purpose": string,"request_id": string,"requirement": string,"response_note": string,"status": Database["public"]['Enums']["discovery_request_status"]
+            }[]
+                           },
+"my_join_requests":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "community_id": string,"community_name": string,"created_at": string,"decided_at": string,"invite_code": string,"request_id": string,"status": string
             }[]
                            },
 "my_promotion_impressions_today":
 { Args: { "p_today"?: string }; Returns: number
-                           },
-"my_community_discovery_requests":
-{ Args: Record<PropertyKey, never>; Returns: {
-              "category_label": string,"category_slug": string,"collaboration_details": string | null,"created_at": string,"destination_community_id": string,"destination_invite_code": string | null,"destination_name": string,"grant_expires_at": string | null,"purpose": string,"request_id": string,"requirement": string,"response_note": string | null,"status": Database["public"]['Enums']["discovery_request_status"]
-            }[]
                            },
 "preview_community":
 { Args: { "p_code": string }; Returns: {
@@ -838,17 +916,17 @@ isOneToOne: false
 "remove_member":
 { Args: { "p_community": string,"p_user": string }; Returns: undefined
                            },
+"remove_roster_entry":
+{ Args: { "p_entry": string }; Returns: undefined
+                           },
 "report_content":
 { Args: { "p_community"?: string,"p_details"?: string,"p_reason": string,"p_target": string,"p_type": string }; Returns: undefined
                            },
+"request_to_join":
+{ Args: { "p_code": string,"p_note": string,"p_phone": string }; Returns: string
+                           },
 "resolve_report":
 { Args: { "p_dismiss"?: boolean,"p_report": string }; Returns: undefined
-                           },
-"revise_community_discovery_request":
-{ Args: { "p_category_slug": string,"p_collaboration_details"?: string | null,"p_purpose": string,"p_request": string,"p_requirement": string }; Returns: string
-                           },
-"review_community_discovery_request":
-{ Args: { "p_decision": string,"p_request": string,"p_response_note"?: string | null }; Returns: Database["public"]['Enums']["discovery_request_status"]
                            },
 "respond_connection_request":
 { Args: { "p_accept": boolean,"p_request": string }; Returns: Database["public"]['Enums']["connection_status"]
@@ -856,9 +934,23 @@ isOneToOne: false
 "review_campaign_approval":
 { Args: { "p_approval": string,"p_decision": string,"p_reason"?: string }; Returns: string
                            },
+"review_community_discovery_request":
+{ Args: { "p_decision": string,"p_request": string,"p_response_note"?: string }; Returns: Database["public"]['Enums']["discovery_request_status"]
+                           },
+"review_join_request":
+{ Args: { "p_decision": string,"p_request": string }; Returns: string
+                           },
+"revise_community_discovery_request":
+{ Args: { "p_category_slug": string,"p_collaboration_details"?: string,"p_purpose": string,"p_request": string,"p_requirement": string }; Returns: string
+                           },
 "sample_community_directory":
 { Args: { "p_category"?: string,"p_query"?: string }; Returns: {
               "category": string,"community_id": string,"description": string,"invite_code": string,"locality": string,"member_count": number,"name": string,"slug": string
+            }[]
+                           },
+"search_discovery_communities":
+{ Args: { "p_query": string,"p_source": string }; Returns: {
+              "category": string,"community_id": string,"description": string,"kind": string,"locality": string,"name": string,"relevance": string
             }[]
                            },
 "search_knowledge":
@@ -876,14 +968,6 @@ isOneToOne: false
               "avatar_url": string,"community_name": string,"display_name": string,"name_terms": (string)[],"offering_id": string,"offering_kind": Database["public"]['Enums']["offering_kind"],"offering_label": string,"offering_terms": (string)[],"other_offerings": (string)[],"user_id": string
             }[]
                            },
-"submit_community_discovery_request":
-{ Args: { "p_category_slug": string,"p_collaboration_details"?: string | null,"p_destination": string,"p_purpose": string,"p_requirement": string,"p_source": string }; Returns: string
-                           },
-"unlock_community_discovery_request":
-{ Args: { "p_request": string }; Returns: {
-              "charged": boolean,"credit_balance": number | null,"match_available": boolean,"state": string,"unlock_price": number | null,"unlocked_until": string | null
-            }[]
-                           },
 "send_connection_request":
 { Args: { "p_community"?: string,"p_discovery_request"?: string,"p_note"?: string,"p_offering"?: string,"p_reply"?: string,"p_request"?: string,"p_to": string }; Returns: {
               "outcome": string,"request_id": string
@@ -892,8 +976,16 @@ isOneToOne: false
 "set_content_hidden":
 { Args: { "p_hidden": boolean,"p_target": string,"p_type": string }; Returns: undefined
                            },
+"submit_community_discovery_request":
+{ Args: { "p_category_slug": string,"p_collaboration_details"?: string,"p_destination": string,"p_purpose": string,"p_requirement": string,"p_source": string }; Returns: string
+                           },
 "unblock_member":
 { Args: { "p_user": string }; Returns: undefined
+                           },
+"unlock_community_discovery_request":
+{ Args: { "p_request": string }; Returns: {
+              "charged": boolean,"credit_balance": number,"match_available": boolean,"state": string,"unlock_price": number,"unlocked_until": string
+            }[]
                            },
 "withdraw_connection_request":
 { Args: { "p_request": string }; Returns: Database["public"]['Enums']["connection_status"]
@@ -1020,7 +1112,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "connection_status": ["pending", "accepted", "declined", "withdrawn", "removed"],"contact_method": ["whatsapp", "phone", "email"],"discovery_policy": ["off", "opted_in"],"membership_role": ["admin", "member"],"offering_kind": ["skill", "service", "product", "interest"],"offering_visibility": ["community", "external", "hidden"],"reply_kind": ["answer", "recommend", "offer"],"report_reason": ["spam", "harassment", "private_info", "scam", "inappropriate", "other"],"report_status": ["open", "resolved", "dismissed"],"report_target": ["request", "reply", "profile"],"request_status": ["open", "solved"]
+            "connection_status": ["pending", "accepted", "declined", "withdrawn", "removed"],"contact_method": ["whatsapp", "phone", "email"],"discovery_policy": ["off", "opted_in"],"discovery_request_status": ["pending", "approved_for_matching", "invitation_offered", "clarification_requested", "rejected", "expired", "revoked"],"membership_role": ["admin", "member"],"offering_kind": ["skill", "service", "product", "interest"],"offering_visibility": ["community", "external", "hidden"],"reply_kind": ["answer", "recommend", "offer"],"report_reason": ["spam", "harassment", "private_info", "scam", "inappropriate", "other"],"report_status": ["open", "resolved", "dismissed"],"report_target": ["request", "reply", "profile"],"request_status": ["open", "solved"]
           }
         }
 } as const

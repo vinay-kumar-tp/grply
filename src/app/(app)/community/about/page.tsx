@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ChevronRight, Flag, Globe2, Lock, Megaphone } from "lucide-react";
+import { ChevronRight, Flag, Globe2, Lock, Megaphone, Plus, UserPlus } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { Suspense } from "react";
@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { countOpenReported } from "@/lib/data/moderation";
 import { countMembers } from "@/lib/data/people";
 import { getViewer } from "@/lib/data/viewer";
+import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "About this community" };
 
@@ -36,9 +37,12 @@ async function About() {
 
   const community = viewer.current;
   const isRealAdmin = community.role === "admin" && !community.isSample;
-  const [memberCount, openReports] = await Promise.all([
+  const [memberCount, openReports, pendingJoins] = await Promise.all([
     countMembers(community.id),
     isRealAdmin ? countOpenReported(community.id) : Promise.resolve(0),
+    isRealAdmin
+      ? createClient().then((s) => s.rpc("count_pending_join_requests", { p_community: community.id })).then((r) => r.data ?? 0)
+      : Promise.resolve(0),
   ]);
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");
   const inviteUrl = `${site}/j/${community.inviteCode}`;
@@ -64,6 +68,26 @@ async function About() {
           qrSvg={qrSvg}
           isSample={community.isSample}
         />
+
+        {isRealAdmin && (
+          <Link
+            href="/community/requests"
+            className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-5 transition-[border-color,box-shadow] hover:border-line-strong hover:shadow-soft sm:p-6"
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary-50 text-primary-600">
+              <UserPlus aria-hidden className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-lg font-bold">Join requests</span>
+              <span className="block text-sm text-ink-muted">
+                {pendingJoins > 0
+                  ? `${pendingJoins} ${pendingJoins === 1 ? "person is" : "people are"} waiting. Check them against your member list.`
+                  : "Accept or reject people who use your invite link. Manage your member list."}
+              </span>
+            </span>
+            <ChevronRight aria-hidden className="size-5 shrink-0 text-ink-subtle" />
+          </Link>
+        )}
 
         {isRealAdmin && (
           <Link
@@ -153,6 +177,13 @@ async function About() {
             </Link>
           </p>
         </section>
+
+        {!viewer.isGuest && (
+          <Link href="/community/new" className="inline-flex items-center gap-2 self-start text-sm font-semibold text-primary-700 hover:underline">
+            <Plus aria-hidden className="size-4" />
+            Create another community
+          </Link>
+        )}
       </div>
     </>
   );

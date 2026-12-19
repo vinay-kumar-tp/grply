@@ -77,7 +77,7 @@ export async function submitDiscoveryRequest(
     p_requirement: requirement,
     p_category_slug: category,
     p_purpose: purpose,
-    p_collaboration_details: collaboration || null,
+    p_collaboration_details: collaboration || undefined,
   });
   if (error) return actionError(error.message);
 
@@ -107,7 +107,7 @@ export async function reviseDiscoveryRequest(
     p_requirement: requirement,
     p_category_slug: category,
     p_purpose: purpose,
-    p_collaboration_details: collaboration || null,
+    p_collaboration_details: collaboration || undefined,
   });
   if (error) return actionError(error.message);
 
@@ -128,7 +128,7 @@ export async function reviewDiscoveryRequest(
   const { error } = await supabase.rpc("review_community_discovery_request", {
     p_request: request,
     p_decision: decision,
-    p_response_note: response || null,
+    p_response_note: response || undefined,
   });
   if (error) return actionError(error.message);
 

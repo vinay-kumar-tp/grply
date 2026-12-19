@@ -6,13 +6,6 @@ import { safeNextPath } from "@/lib/auth/safe-redirect";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
-export type EmailLinkState =
-  | { status: "idle" }
-  | { status: "sent"; email: string }
-  | { status: "error"; message: string; email?: string };
-
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
 /** Where Supabase should send people back to after they sign in. */
 async function callbackUrl(next: string) {
   const configured = process.env.NEXT_PUBLIC_SITE_URL;
@@ -40,7 +33,14 @@ export async function signInWithGoogle(formData: FormData) {
   redirect(data.url);
 }
 
-export async function sendEmailLink(_prev: EmailLinkState, formData: FormData): Promise<EmailLinkState> {
+export type EmailOtpState =
+  | { status: "idle" }
+  | { status: "sent"; email: string }
+  | { status: "error"; message: string; email?: string };
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+export async function sendEmailCode(_prev: EmailOtpState, formData: FormData): Promise<EmailOtpState> {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const next = safeNextPath(formData.get("next"));
 
@@ -58,15 +58,31 @@ export async function sendEmailLink(_prev: EmailLinkState, formData: FormData): 
   });
 
   if (error) {
-    const rateLimited = error.status === 429;
     return {
       status: "error",
       email,
-      message: rateLimited
-        ? "Too many links requested. Please wait before requesting another."
-        : "We couldn't send the link. Please check the address and try again.",
+      message:
+        error.status === 429
+          ? "Too many codes requested. Please wait a minute before trying again."
+          : "We couldn't send the code. Please check the address and try again.",
     };
   }
-
   return { status: "sent", email };
+}
+
+export async function verifyEmailCode(_prev: EmailOtpState, formData: FormData): Promise<EmailOtpState> {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const token = String(formData.get("token") ?? "").replace(/\s/g, "");
+  const next = safeNextPath(formData.get("next"));
+
+  if (!/^\d{6}$/.test(token)) {
+    return { status: "error", message: "Enter the 6-digit code from the email.", email };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.verifyOtp({ email, token, type: "email" });
+  if (error) {
+    return { status: "error", message: "That code is wrong or has expired. Request a new one.", email };
+  }
+  redirect(next);
 }

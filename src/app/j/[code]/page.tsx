@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import { HandHeart, LinkIcon, Search, Sparkles, Users } from "lucide-react";
+import { Clock, HandHeart, LinkIcon, Search, Sparkles, Users } from "lucide-react";
 import Link from "next/link";
 import { Suspense } from "react";
 import { exitDemo, switchCommunity } from "@/app/actions/community";
 import { Logo } from "@/components/brand/logo";
 import { CommunityHeader } from "@/components/community/community-header";
+import { cancelJoinRequest } from "@/app/actions/membership";
 import { JoinCodeForm } from "@/components/community/join-code-form";
+import { JoinRequestForm } from "@/components/community/join-request-form";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,6 +23,7 @@ export const metadata: Metadata = {
 
 const errors: Record<string, string> = {
   invalid: "That invite code isn't valid any more. Ask your community admin for a new link.",
+  approval: "This community needs the admin's approval. Send a request instead.",
   "demo-only": "This is a demo community. Explore it as a guest instead.",
   "guest-real": "Guests can only explore the demo. Exit the demo and sign in to join a real community.",
   guest: "We couldn't start the demo just now. Please try again.",
@@ -88,6 +91,13 @@ async function Invite({
   const viewer = await getViewer();
   const membership = viewer?.communities.find((c) => c.inviteCode === code);
   const first = community.name.split(" ")[0];
+  const needsApproval =
+    !!viewer && !viewer.isGuest && !membership && !community.is_sample
+      ? (await supabase.rpc("invite_join_mode", { p_code: code })).data === "approval"
+      : false;
+  const myRequest = needsApproval
+    ? (await supabase.rpc("my_join_requests")).data?.find((r) => r.invite_code === code && r.status !== "cancelled")
+    : undefined;
 
   return (
     <div className="animate-fade-up">
@@ -172,6 +182,29 @@ async function Invite({
                   Exit the demo
                 </Button>
               </form>
+            ) : needsApproval && myRequest?.status === "pending" ? (
+              <form action={cancelJoinRequest} className="flex flex-col gap-3">
+                <input type="hidden" name="requestId" value={myRequest.request_id} />
+                <p className="flex items-start gap-3 rounded-2xl bg-primary-50 px-4 py-3 text-sm text-primary-800">
+                  <Clock aria-hidden className="mt-0.5 size-5 shrink-0" />
+                  <span>
+                    <strong>Request sent.</strong> The admin of {community.name} will review it. You&apos;ll see this
+                    community on your Home once you&apos;re accepted.
+                  </span>
+                </p>
+                <Button type="submit" variant="secondary" size="lg" className="w-full">
+                  Cancel request
+                </Button>
+              </form>
+            ) : needsApproval && myRequest?.status === "rejected" ? (
+              <div className="flex flex-col gap-4">
+                <p role="status" className="rounded-2xl bg-sunken px-4 py-3 text-sm text-ink-muted">
+                  The admin didn&apos;t accept your last request. You can ask again after a day.
+                </p>
+                <JoinRequestForm code={code} communityName={community.name} />
+              </div>
+            ) : needsApproval ? (
+              <JoinRequestForm code={code} communityName={community.name} />
             ) : viewer ? (
               <form action={joinCommunity}>
                 <input type="hidden" name="code" value={code} />

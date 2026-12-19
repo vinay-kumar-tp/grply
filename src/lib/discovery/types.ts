@@ -3,6 +3,7 @@ import type { ConnectionState } from "@/lib/connections/rules";
 
 export type DiscoveryRequestStatus = Database["public"]["Enums"]["discovery_request_status"];
 export type DiscoveryDestination = Database["public"]["Functions"]["list_discovery_destination_communities"]["Returns"][number];
+export type DiscoveryCommunityPreview = Database["public"]["Functions"]["search_discovery_communities"]["Returns"][number];
 export type DiscoveryRequest = Database["public"]["Functions"]["my_community_discovery_requests"]["Returns"][number];
 export type AdminDiscoveryRequest = Database["public"]["Functions"]["list_community_discovery_requests"]["Returns"][number];
 export type DiscoveryCategory = Pick<Database["public"]["Tables"]["categories"]["Row"], "slug" | "label">;

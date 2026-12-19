@@ -17,6 +17,7 @@ export type ProfilePayload = {
   contact: { method: "whatsapp" | "phone" | "email"; value: string } | null;
   /** Consent to be discoverable beyond the current community. */
   discoverable: boolean;
+  previewInCommunitySearch: boolean;
   /** Shown when neighbours in your communities search for people. */
   searchable: boolean;
   /** Explicit consent to show the contact to accepted connections. */
@@ -116,7 +117,10 @@ export async function saveProfile(payload: ProfilePayload, mode: "onboarding" | 
   if (viewer.current) {
     const { error } = await supabase
       .from("memberships")
-      .update({ discoverable_externally: Boolean(payload.discoverable) })
+      .update({
+        discoverable_externally: Boolean(payload.discoverable),
+        preview_in_community_search: Boolean(payload.discoverable && payload.previewInCommunitySearch),
+      })
       .eq("community_id", viewer.current.id)
       .eq("user_id", viewer.id);
     if (error) return { ok: false, message: "We couldn't save your discovery choice. Please try again." };

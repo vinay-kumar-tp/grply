@@ -12,6 +12,7 @@ export function toPayload(state: EditorState): ProfilePayload {
     bio: state.bio,
     offerings: state.offerings,
     discoverable: state.discoverable,
+    previewInCommunitySearch: state.previewInCommunitySearch,
     searchable: state.searchable,
     shareContact: state.shareContact,
     promotionsEnabled: state.promotionsEnabled ?? true,

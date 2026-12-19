@@ -19,6 +19,7 @@ const joinErrors: Record<string, string> = {
   GRP03: "guest-real",
   // Removed by a community admin (Phase 5B): no invite code lets them back in.
   GRP04: "removed",
+  GRP05: "approval",
 };
 
 async function rememberCommunity(id: string) {

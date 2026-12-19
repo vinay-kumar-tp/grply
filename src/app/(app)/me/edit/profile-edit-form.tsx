@@ -7,6 +7,7 @@ import { saveProfile } from "@/app/actions/profile";
 import { BasicsSection, HelpSection, InterestsSection, PrivacySection } from "@/components/profile/editor-sections";
 import { toPayload, type EditorState } from "@/components/profile/editor-state";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { addCustomOfferings, customKinds, emptyCustomOfferings } from "@/lib/people/custom-offerings";
 
 function Card({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
@@ -28,6 +29,7 @@ export function ProfileEditForm({
   communityAllowsDiscovery: boolean;
 }) {
   const [state, setState] = useState(initial);
+  const [drafts, setDrafts] = useState(emptyCustomOfferings);
   const [error, setError] = useState<string>();
   const [saving, startSaving] = useTransition();
 
@@ -41,8 +43,14 @@ export function ProfileEditForm({
           setError("Please add your name.");
           return;
         }
+        const additions = addCustomOfferings(state.offerings, drafts, customKinds, state.discoverable ? "external" : "community");
+        if (additions.offerings === undefined) {
+          setError(additions.error);
+          return;
+        }
+        const offerings = additions.offerings;
         startSaving(async () => {
-          const result = await saveProfile(toPayload(state), "edit");
+          const result = await saveProfile(toPayload({ ...state, offerings }), "edit");
           if (result && !result.ok) setError(result.message);
         });
       }}
@@ -51,7 +59,7 @@ export function ProfileEditForm({
         <BasicsSection state={state} setState={setState} showBio />
       </Card>
       <Card title="How you can help" description="Choose who can see each one.">
-        <HelpSection state={state} setState={setState} showVisibility />
+        <HelpSection state={state} setState={setState} drafts={drafts} setDrafts={setDrafts} showVisibility />
       </Card>
       <Card title="Interests" description="Used to show you neighbours who share them. Visible to your community only.">
         <InterestsSection state={state} setState={setState} />

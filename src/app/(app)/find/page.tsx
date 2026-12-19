@@ -33,12 +33,14 @@ import {
   getDiscoveryUnlockQuote,
   getMyDiscoveryRequests,
   getUnlockedDiscoveryProfiles,
+  searchDiscoveryCommunities,
 } from "@/lib/data/discovery";
 import { searchPeople, type PersonResult } from "@/lib/data/people-search";
 import { getEligibleSearchPromotion } from "@/lib/data/promotions";
 import { searchKnowledge, withBestReplies, type KnowledgeResult } from "@/lib/data/search";
 import type {
   DiscoveryCategory,
+  DiscoveryCommunityPreview,
   DiscoveryDestination,
   DiscoveryRequest,
   DiscoveryUnlockPanelData,
@@ -65,10 +67,11 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "beyond", label: "Across GRPLY" },
 ];
 
-function findHref(query: string, tab: Tab, page = 1) {
+function findHref(query: string, tab: Tab, page = 1, destination?: string) {
   const params = new URLSearchParams({ q: query });
   if (tab !== "all") params.set("type", tab);
   if (page > 1) params.set("page", String(page));
+  if (destination && tab === "beyond") params.set("destination", destination);
   return `/find?${params}`;
 }
 
@@ -112,7 +115,9 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
           <ShieldCheck aria-hidden className="size-3.5 shrink-0" />
           {tab === "beyond"
             ? "Ask another community’s admins for permission to search later. This does not open its feed or member list."
-            : `Search stays within ${viewer.current.name}. Contact details are never shown here.`}
+            : tab === "all"
+              ? `Local results from ${viewer.current.name} appear first, followed by eligible sponsored results and community suggestions.`
+              : `Search stays within ${viewer.current.name}. Contact details are never shown here.`}
         </p>
       </Form>
 
@@ -172,6 +177,7 @@ async function Find({ searchParams }: { searchParams: PageProps<"/find">["search
                 viewer={viewer}
                 sourceCommunityId={viewer.current.id}
                 isGuest={viewer.isGuest}
+                selectedDestination={typeof params.destination === "string" ? params.destination : undefined}
               />
             </Suspense>
           ) : tab === "people" ? (
@@ -299,21 +305,48 @@ async function AcrossResults({
   sourceCommunityId,
   isGuest,
   preview = false,
+  selectedDestination,
 }: {
   query: string;
   viewer: Viewer;
   sourceCommunityId: string;
   isGuest: boolean;
   preview?: boolean;
+  selectedDestination?: string;
 }) {
   if (preview) {
+    if (viewer.current?.discoveryPolicy === "opted_in") {
+      let suggestions: DiscoveryCommunityPreview[];
+      try {
+        suggestions = await searchDiscoveryCommunities(sourceCommunityId, query);
+      } catch {
+        return (
+          <section aria-label="Across GRPLY" className="flex flex-col gap-3">
+            <SectionHeading title="Across GRPLY" count="" />
+            <p role="alert" className="rounded-2xl bg-danger-50 px-4 py-3 text-sm text-danger-700">
+              Community suggestions could not be loaded. Please try again.
+            </p>
+          </section>
+        );
+      }
+
+      return (
+        <section aria-label="Across GRPLY" className="flex flex-col gap-3">
+          <SectionHeading title="Across GRPLY" count="" />
+          <CommunitySuggestions query={query} suggestions={suggestions.slice(0, 3)} isSample={viewer.current.isSample} />
+          <ButtonLink href={findHref(query, "beyond")} prefetch={false} variant="secondary" className="self-start">
+            Explore all available communities
+          </ButtonLink>
+        </section>
+      );
+    }
+
     return (
       <section aria-label="Across GRPLY" className="flex flex-col gap-3">
         <SectionHeading title="Across GRPLY" count="" />
         <div className="rounded-3xl border border-line bg-surface p-5 sm:p-6">
           <p className="text-[15px] leading-relaxed text-ink-muted">
-            Request admin permission to search for &ldquo;{query}&rdquo; in another community. Member profiles are not
-            shown at this stage.
+            Your community has not enabled cross-community discovery. Its admin can enable it in Community → About.
           </p>
           <ButtonLink href={findHref(query, "beyond")} variant="secondary" className="mt-4">
             Explore communities
@@ -323,12 +356,15 @@ async function AcrossResults({
     );
   }
 
-  let discoveryData: [DiscoveryDestination[], DiscoveryCategory[], DiscoveryRequest[]];
+  let discoveryData: [DiscoveryDestination[], DiscoveryCategory[], DiscoveryRequest[], DiscoveryCommunityPreview[]];
   try {
     discoveryData = await Promise.all([
       getDiscoveryDestinations(sourceCommunityId),
       getDiscoveryCategories(),
       getMyDiscoveryRequests(),
+      viewer.current?.discoveryPolicy === "opted_in"
+        ? searchDiscoveryCommunities(sourceCommunityId, query)
+        : Promise.resolve([]),
     ]);
   } catch {
     return (
@@ -341,7 +377,7 @@ async function AcrossResults({
     );
   }
 
-  const [destinations, categories, requests] = discoveryData;
+  const [destinations, categories, requests, suggestions] = discoveryData;
   const unlockEntries = await Promise.all(
     requests
       .filter((request) => request.status === "approved_for_matching")
@@ -367,17 +403,76 @@ async function AcrossResults({
 
   return (
     <>
+      <section aria-label="Suggested communities" className="flex flex-col gap-3">
+        <h2 className="text-lg font-bold">Relevant communities</h2>
+        {viewer.current?.discoveryPolicy === "opted_in" ? (
+          <CommunitySuggestions query={query} suggestions={suggestions} isSample={viewer.current.isSample} />
+        ) : (
+          <QuietNote>Your community admin must enable cross-community discovery before suggestions can be shown.</QuietNote>
+        )}
+      </section>
       <DiscoveryRequestPanel
         query={query}
         destinations={destinations}
         categories={categories}
         requests={requests}
         unlockData={unlockData}
+        selectedDestination={selectedDestination}
       />
       {isGuest && (
         <ButtonLink href="/community/samples" variant="secondary" className="w-fit">
           Explore sample communities
         </ButtonLink>
+      )}
+    </>
+  );
+}
+
+function CommunitySuggestions({
+  query,
+  suggestions,
+  isSample,
+}: {
+  query: string;
+  suggestions: DiscoveryCommunityPreview[];
+  isSample: boolean;
+}) {
+  return (
+    <>
+      <p className="text-sm text-ink-muted">
+        {isSample ? "Fictional demo communities. " : ""}
+        Based on opted-in, visible offerings; relevance is an estimate, not a guarantee of available members.
+        Admin approval is required before matching.
+      </p>
+      {suggestions.length ? (
+        <ul className="flex flex-col gap-3">
+          {suggestions.map((community) => (
+            <li key={community.community_id} className="rounded-2xl border border-line bg-surface p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="font-bold">{community.name}</h3>
+                {isSample && <SampleBadge />}
+              </div>
+              <p className="mt-1 text-sm text-ink-muted">
+                {community.relevance === "strong" ? "Strong topic match" : "Related topic match"}
+                {community.category ? ` · ${community.category}` : ""}
+              </p>
+              <p className="mt-3 rounded-xl bg-sunken px-3 py-2 text-sm text-ink-muted">
+                Member identities stay private. A community admin must approve matching first.
+              </p>
+              <ButtonLink
+                href={findHref(query, "beyond", 1, community.community_id)}
+                prefetch={false}
+                variant="secondary"
+                size="sm"
+                className="mt-3"
+              >
+                Ask this community&rsquo;s admin
+              </ButtonLink>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <QuietNote>No community preview is available for &ldquo;{query}&rdquo; right now.</QuietNote>
       )}
     </>
   );

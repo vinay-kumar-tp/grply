@@ -9,6 +9,7 @@ import { toPayload, type EditorState } from "@/components/profile/editor-state";
 import { Avatar } from "@/components/ui/avatar";
 import { SampleBadge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { addCustomOfferings, customKinds, emptyCustomOfferings } from "@/lib/people/custom-offerings";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -21,11 +22,11 @@ type Props = {
 
 export function OnboardingFlow({ community, neighbours, neighbourCount, offeredCount, initial }: Props) {
   const [state, setState] = useState<EditorState>(initial);
+  const [drafts, setDrafts] = useState(emptyCustomOfferings);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string>();
   const [saving, startSaving] = useTransition();
 
-  const helpCount = state.offerings.filter((o) => o.kind !== "interest").length;
   const interestCount = state.offerings.filter((o) => o.kind === "interest").length;
 
   const steps = [
@@ -41,8 +42,8 @@ export function OnboardingFlow({ community, neighbours, neighbourCount, offeredC
         offeredCount > 0
           ? `Neighbours here already offer ${offeredCount} things. Skills, services, or things you sell or lend are how the right people find you.`
           : "Skills, services, or things you sell or lend. This is how the right people find you.",
-      body: <HelpSection state={state} setState={setState} />,
-      next: helpCount > 0 ? "Continue" : "Skip for now",
+      body: <HelpSection state={state} setState={setState} drafts={drafts} setDrafts={setDrafts} />,
+      next: "Continue",
     },
     {
       title: "What are you into?",
@@ -68,11 +69,23 @@ export function OnboardingFlow({ community, neighbours, neighbourCount, offeredC
   const current = steps[step];
   const isLast = step === steps.length - 1;
 
-  function goNext() {
+  function goNext(skipHelp = false) {
     setError(undefined);
     if (step === 0 && !state.name.trim()) {
       setError("Please add your name so neighbours know who you are.");
       return;
+    }
+    if (step === 1) {
+      if (!skipHelp) {
+        const result = addCustomOfferings(state.offerings, drafts, customKinds, state.discoverable ? "external" : "community");
+        if (result.offerings === undefined) {
+          setError(result.error);
+          return;
+        }
+        const offerings = result.offerings;
+        setState((s) => ({ ...s, offerings }));
+      }
+      setDrafts(emptyCustomOfferings());
     }
     if (!isLast) {
       setStep(step + 1);
@@ -157,16 +170,26 @@ export function OnboardingFlow({ community, neighbours, neighbourCount, offeredC
               {error}
             </p>
           )}
-          <Button
-            size="lg"
-            className="w-full"
-            loading={saving}
-            onClick={goNext}
-            icon={isLast ? <Check aria-hidden className="size-5" /> : undefined}
-          >
-            {saving ? "Saving your profile" : current.next}
-            {!isLast && !saving && <ArrowRight aria-hidden className="size-5" />}
-          </Button>
+          {step === 1 && (
+            <p className="mb-2 text-xs text-ink-muted">Skip leaves unfinished entries out; items already added stay in your list.</p>
+          )}
+          <div className="flex gap-3">
+            {step === 1 && (
+              <Button size="lg" variant="secondary" className="flex-1" onClick={() => goNext(true)}>
+                Skip for now
+              </Button>
+            )}
+            <Button
+              size="lg"
+              className="flex-1"
+              loading={saving}
+              onClick={() => goNext()}
+              icon={isLast ? <Check aria-hidden className="size-5" /> : undefined}
+            >
+              {saving ? "Saving your profile" : current.next}
+              {!isLast && !saving && <ArrowRight aria-hidden className="size-5" />}
+            </Button>
+          </div>
         </div>
       </footer>
     </div>

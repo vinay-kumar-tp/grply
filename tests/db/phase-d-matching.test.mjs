@@ -189,6 +189,104 @@ before(async () => {
   }
 })
 
+serialTest('community previews require separate consent and suppress small real groups', async () => {
+  const f = await setup()
+  const preview = (query = 'chartered accountant') =>
+    as(f.users.requester, () => q(`select * from public.search_discovery_communities($1, $2)`, [f.communities.source, query]))
+  await asTrusted(null, async () => {
+    for (const candidate of f.users.candidates.slice(1, 3)) {
+      await q(`insert into public.offerings (user_id, kind, label, category_slug, visibility)
+        values ($1, 'service', 'Chartered accountant', 'other', 'external')`, [candidate])
+    }
+  })
+  assert.equal((await preview()).length, 0)
+  await asTrusted(null, () => q(`update public.memberships set preview_in_community_search = true
+    where community_id = $1 and user_id = any($2::uuid[])`, [f.communities.destination, f.users.candidates.slice(0, 3)]))
+  const rows = await preview()
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].community_id, f.communities.destination)
+  assert.equal(rows[0].relevance, 'strong')
+  assert.deepEqual(Object.keys(rows[0]).sort(), ['category', 'community_id', 'description', 'kind', 'locality', 'name', 'relevance'])
+  assert.equal((await preview('pet grooming')).length, 0)
+  await asTrusted(null, () => q(`update public.memberships set preview_in_community_search = false
+    where community_id = $1 and user_id = $2`, [f.communities.destination, f.users.candidates[0]]))
+  assert.equal((await preview()).length, 0)
+})
+
+serialTest('community previews exclude interests, hidden offerings and non-members', async () => {
+  const f = await setup()
+  await asTrusted(null, async () => {
+    await q(`update public.memberships set preview_in_community_search = true where community_id = $1`, [f.communities.destination])
+    for (const [i, candidate] of f.users.candidates.slice(1, 3).entries()) {
+      await q(`insert into public.offerings (user_id, kind, label, category_slug, visibility)
+        values ($1, $2, 'Chartered accountant', 'other', $3)`, [candidate, i === 0 ? 'interest' : 'service', i === 0 ? 'external' : 'hidden'])
+    }
+  })
+  const rows = await as(f.users.requester, () => q(`select * from public.search_discovery_communities($1, $2)`, [f.communities.source, 'accountant']))
+  assert.equal(rows.length, 0)
+  await assert.rejects(() => as(f.users.admin, () => q(`select * from public.search_discovery_communities($1, $2)`, [f.communities.source, 'accountant'])))
+})
+
+serialTest('demo previews use synthetic visible offerings and respect realm, policy and blocks', async () => {
+  const f = await setup({ sample: true, candidateCount: 1 })
+  const preview = async () => (await as(f.users.requester, () =>
+    q(`select * from public.search_discovery_communities($1, $2)`, [f.communities.source, 'electrician']),
+  )).some((row) => row.community_id === f.communities.destination)
+  await asTrusted(null, () => q(`update public.offerings set label = 'Electrical repair'
+    where user_id = $1`, [f.users.candidates[0]]))
+  assert.equal(await preview(), true)
+  await asTrusted(null, () => q(`insert into public.member_blocks (blocker_id, blocked_id) values ($1, $2)`,
+    [f.users.requester, f.users.candidates[0]]))
+  assert.equal(await preview(), false)
+  await asTrusted(null, async () => {
+    await q(`delete from public.member_blocks where blocker_id = $1 and blocked_id = $2`, [f.users.requester, f.users.candidates[0]])
+    await q(`update public.communities set discovery_policy = 'off' where id = $1`, [f.communities.destination])
+  })
+  assert.equal(await preview(), false)
+  await asTrusted(null, async () => {
+    await q(`update public.communities set discovery_policy = 'opted_in' where id = $1`, [f.communities.destination])
+    await q(`update auth.users set raw_app_meta_data = '{}', raw_user_meta_data = '{}' where id = $1`, [f.users.candidates[0]])
+    await q(`update public.memberships set preview_in_community_search = true where user_id = $1`, [f.users.candidates[0]])
+  })
+  assert.equal(await preview(), false)
+  await asTrusted(null, () => q(`update public.communities set is_sample = false where id = $1`, [f.communities.destination]))
+  assert.equal(await preview(), false)
+})
+
+serialTest('community previews use requester locality and enforce query limits', async () => {
+  const f = await setup({ sample: true, candidateCount: 1 })
+  const preview = async (query) => (await as(f.users.requester, () =>
+    q(`select * from public.search_discovery_communities($1, $2)`, [f.communities.source, query]),
+  )).some((row) => row.community_id === f.communities.destination)
+  await asTrusted(null, () => q(`update public.profiles set locality = 'Indiranagar' where id = $1`, [f.users.requester]))
+  assert.equal(await preview('accountant near me'), false)
+  await asTrusted(null, () => q(`update public.offerings set service_area = 'Indiranagar' where user_id = $1`, [f.users.candidates[0]]))
+  assert.equal(await preview('accountant near me'), true)
+  await asTrusted(null, () => q(`insert into private.community_preview_queries (requester_id)
+    select $1 from generate_series(1, 13)`, [f.users.requester]))
+  await assert.rejects(() => preview('accountant'), /preview_limit_reached/)
+})
+
+serialTest('community previews rank stronger offering matches across communities', async () => {
+  const f = await setup({ sample: true, candidateCount: 2 })
+  await asTrusted(null, async () => {
+    await q(`update public.offerings set label = 'Mathematics tutoring'
+      where user_id = $1`, [f.users.candidates[0]])
+    await q(`delete from public.memberships where community_id = $1 and user_id = $2`,
+      [f.communities.destination, f.users.candidates[1]])
+    await q(`insert into public.memberships (community_id, user_id, role, discoverable_externally)
+      values ($1, $2, 'member', true)`, [f.communities.otherDestination, f.users.candidates[1]])
+    await q(`insert into public.offerings (user_id, kind, label, category_slug, visibility)
+      values ($1, 'service', 'Weekend mathematics tutoring', 'other', 'external')`, [f.users.candidates[1]])
+  })
+  const rows = await as(f.users.requester, () =>
+    q(`select * from public.search_discovery_communities($1, $2)`, [f.communities.source, 'maths tutor weekend']))
+  const matches = rows.filter((row) => [f.communities.destination, f.communities.otherDestination].includes(row.community_id))
+  assert.deepEqual(matches.map((row) => [row.community_id, row.relevance]), [
+    [f.communities.otherDestination, 'strong'], [f.communities.destination, 'partial'],
+  ])
+})
+
 serialTest('matches actual provider offerings and returns only a boolean to the requester', async () => {
   const f = await setup()
   const request = await submit(f)

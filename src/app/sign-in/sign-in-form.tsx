@@ -1,11 +1,11 @@
 "use client";
 
-import { MailCheck, Mail } from "lucide-react";
+import { Mail, ShieldCheck } from "lucide-react";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { sendEmailLink, signInWithGoogle, type EmailLinkState } from "./actions";
+import { sendEmailCode, signInWithGoogle, verifyEmailCode, type EmailOtpState } from "./actions";
 
 function GoogleMark() {
   return (
@@ -27,53 +27,56 @@ function GoogleButton() {
   );
 }
 
-function EmailButton() {
+
+function SubmitButton({ children, icon }: { children: React.ReactNode; icon: React.ReactNode }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" size="lg" loading={pending} icon={<Mail aria-hidden className="size-5" />} className="w-full">
-      Email me a sign-in link
+    <Button type="submit" size="lg" loading={pending} icon={icon} className="w-full">
+      {children}
     </Button>
   );
 }
 
 export function SignInForm({ next, isLocalSupabase }: { next: string; isLocalSupabase: boolean }) {
-  const [state, formAction] = useActionState<EmailLinkState, FormData>(sendEmailLink, { status: "idle" });
+  const [sendState, sendAction] = useActionState<EmailOtpState, FormData>(sendEmailCode, { status: "idle" });
+  const [verifyState, verifyAction] = useActionState<EmailOtpState, FormData>(verifyEmailCode, { status: "idle" });
   const [editing, setEditing] = useState(false);
 
-  if (state.status === "sent" && !editing) {
+  if (sendState.status === "sent" && !editing) {
     return (
-      <div role="status" className="animate-fade-up text-center">
-        <span className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-success-50 text-success-600">
-          <MailCheck aria-hidden className="size-7" />
-        </span>
-        <h2 className="text-lg font-bold">Check your email</h2>
-        <p className="mt-2 text-[15px] text-ink-muted">
-          {isLocalSupabase ? (
-            <>
-              The sign-in email for <span className="font-semibold text-ink">{state.email}</span> is in local Mailpit.
-              Open it there to continue; it won&apos;t arrive in Gmail during local development.
-            </>
-          ) : (
-            <>
-              We sent a sign-in link to <span className="font-semibold text-ink">{state.email}</span>. Open it on
-              this phone to continue. It may take a minute, and it might land in spam.
-            </>
+      <form action={verifyAction} className="animate-fade-up flex flex-col gap-4" noValidate>
+        <input type="hidden" name="email" value={sendState.email} />
+        <input type="hidden" name="next" value={next} />
+        <div className="text-center">
+          <span className="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-success-50 text-success-600">
+            <ShieldCheck aria-hidden className="size-7" />
+          </span>
+          <h2 className="text-lg font-bold">Enter the code</h2>
+          <p className="mt-2 text-[15px] text-ink-muted">
+            We sent a 6-digit code by email to <span className="font-semibold text-ink">{sendState.email}</span>. It may take a minute; check spam too.
+          </p>
+        </div>
+        <Field
+          label="6-digit code"
+          error={verifyState.status === "error" ? verifyState.message : undefined}
+        >
+          {(props) => (
+            <Input
+              {...props}
+              name="token"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              placeholder="123456"
+              required
+            />
           )}
-        </p>
-        {isLocalSupabase && (
-          <a
-            href="http://127.0.0.1:54324"
-            target="_blank"
-            rel="noreferrer"
-            className="mt-3 inline-flex min-h-11 items-center justify-center rounded-full bg-primary-600 px-5 text-sm font-semibold text-white hover:bg-primary-700"
-          >
-            Open Mailpit
-          </a>
-        )}
-        <Button variant="ghost" size="sm" className="mt-4" onClick={() => setEditing(true)}>
+        </Field>
+        <SubmitButton icon={<ShieldCheck aria-hidden className="size-5" />}>Verify and continue</SubmitButton>
+        <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(true)}>
           Use a different email
         </Button>
-      </div>
+      </form>
     );
   }
 
@@ -94,12 +97,19 @@ export function SignInForm({ next, isLocalSupabase }: { next: string; isLocalSup
         </>
       )}
 
-      <form action={(formData) => { setEditing(false); formAction(formData); }} className="flex flex-col gap-4" noValidate>
+      <form
+        action={(formData) => {
+          setEditing(false);
+          sendAction(formData);
+        }}
+        className="flex flex-col gap-4"
+        noValidate
+      >
         <input type="hidden" name="next" value={next} />
         <Field
           label="Email address"
-          error={state.status === "error" ? state.message : undefined}
-          hint="We'll email you a link. No password needed."
+          error={sendState.status === "error" ? sendState.message : undefined}
+          hint="We'll email you a 6-digit code. No password needed."
         >
           {(props) => (
             <Input
@@ -109,12 +119,12 @@ export function SignInForm({ next, isLocalSupabase }: { next: string; isLocalSup
               inputMode="email"
               autoComplete="email"
               placeholder="you@example.com"
-              defaultValue={state.status !== "idle" ? state.email : undefined}
+              defaultValue={sendState.status !== "idle" ? sendState.email : undefined}
               required
             />
           )}
         </Field>
-        <EmailButton />
+        <SubmitButton icon={<Mail aria-hidden className="size-5" />}>Email me a code</SubmitButton>
       </form>
     </div>
   );

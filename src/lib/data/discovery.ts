@@ -9,11 +9,22 @@ import { parseDiscoveryUnlockState } from "@/lib/discovery/unlock-contract";
 import type {
   AdminDiscoveryRequest,
   DiscoveryCategory,
+  DiscoveryCommunityPreview,
   DiscoveryDestination,
   DiscoveryRequest,
   DiscoveryUnlockQuote,
   UnlockedDiscoveryProfile,
 } from "@/lib/discovery/types";
+
+export async function searchDiscoveryCommunities(sourceCommunityId: string, query: string): Promise<DiscoveryCommunityPreview[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("search_discovery_communities", {
+    p_source: sourceCommunityId,
+    p_query: query,
+  });
+  if (error) throw new Error(`Could not search community previews: ${error.message}`);
+  return data ?? [];
+}
 
 export async function getDiscoveryDestinations(sourceCommunityId: string): Promise<DiscoveryDestination[]> {
   const supabase = await createClient();

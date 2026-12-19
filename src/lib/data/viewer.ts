@@ -20,6 +20,7 @@ export type ViewerCommunity = {
   allowNameExternal: boolean;
   role: "admin" | "member";
   discoverable: boolean;
+  previewInCommunitySearch: boolean;
 };
 
 export type Viewer = {
@@ -63,7 +64,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     supabase
       .from("memberships")
       .select(
-        "role, discoverable_externally, joined_at, communities(id, slug, name, description, locality, city, kind, invite_code, is_sample, discovery_policy, allow_name_external)",
+        "role, discoverable_externally, preview_in_community_search, joined_at, communities(id, slug, name, description, locality, city, kind, invite_code, is_sample, discovery_policy, allow_name_external)",
       )
       .eq("user_id", claims.sub)
       .order("joined_at"),
@@ -88,6 +89,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
             allowNameExternal: m.communities.allow_name_external,
             role: m.role,
             discoverable: m.discoverable_externally,
+            previewInCommunitySearch: m.preview_in_community_search,
           },
         ]
       : [],

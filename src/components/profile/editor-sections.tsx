@@ -3,9 +3,10 @@
 import { Eye, EyeOff, Globe2, Lock, Plus, X } from "lucide-react";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { Button } from "@/components/ui/button";
-import { OfferingChip, ToggleChip, offeringKinds, type OfferingKind } from "@/components/ui/chip";
+import { OfferingChip, ToggleChip, offeringKinds } from "@/components/ui/chip";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
+import { addCustomOfferings, customKinds, emptyCustomOfferings, type CustomKind, type CustomOfferings } from "@/lib/people/custom-offerings";
 import { helpSuggestions, interestSuggestions, LIMITS, type Visibility } from "@/lib/people/offerings";
 import { cn } from "@/lib/utils";
 import { hasOffering, toggleOffering, type EditorState } from "./editor-state";
@@ -74,26 +75,41 @@ export function BasicsSection({ state, setState, showBio = false }: SectionProps
   );
 }
 
-const customKinds: OfferingKind[] = ["service", "skill", "product"];
-
 /** "What can you help neighbours with?" Suggestions, your own, and optional details. */
-export function HelpSection({ state, setState, showVisibility = false }: SectionProps & { showVisibility?: boolean }) {
-  const [custom, setCustom] = useState("");
-  const [customKind, setCustomKind] = useState<OfferingKind>("service");
+export function HelpSection({
+  state, setState, drafts, setDrafts, showVisibility = false,
+}: SectionProps & {
+  drafts: CustomOfferings;
+  setDrafts: Dispatch<SetStateAction<CustomOfferings>>;
+  showVisibility?: boolean;
+}) {
+  const [customKind, setCustomKind] = useState<CustomKind>("service");
+  const [customError, setCustomError] = useState<string>();
   const chosen = state.offerings.filter((o) => o.kind !== "interest");
   const defaultVisibility: Visibility = state.discoverable ? "external" : "community";
 
   function addCustom() {
-    const label = custom.trim();
-    if (label.length < 2) return;
-    if (!hasOffering(state.offerings, customKind, label)) {
-      setState((s) => ({
-        ...s,
-        offerings: [...s.offerings, { kind: customKind, label, categorySlug: null, note: "", visibility: defaultVisibility }],
-      }));
+    if (!drafts[customKind].label.trim()) {
+      setCustomError("Add a name before adding this to your list.");
+      return;
     }
-    setCustom("");
+    const result = addCustomOfferings(state.offerings, drafts, [customKind], defaultVisibility);
+    if (result.offerings === undefined) {
+      setCustomError(result.error);
+      return;
+    }
+    const offerings = result.offerings;
+    setState((s) => ({ ...s, offerings }));
+    setDrafts((current) => ({ ...current, [customKind]: emptyCustomOfferings()[customKind] }));
+    setCustomError(undefined);
   }
+
+  const fields = {
+    service: { name: "Service name", example: "e.g. Tailoring and alterations", detail: "Availability or price", detailExample: "e.g. Weekday evenings, ₹200 onwards" },
+    skill: { name: "Skill or know-how", example: "e.g. Graphic design", detail: "How can you help?", detailExample: "e.g. I can help review a poster" },
+    product: { name: "Item name", example: "e.g. Kids' cycle", detail: "Condition or other details", detailExample: "e.g. Good condition, suitable for ages 6–9" },
+  }[customKind];
+  const draft = drafts[customKind];
 
   return (
     <div className="flex flex-col gap-6">
@@ -129,7 +145,7 @@ export function HelpSection({ state, setState, showVisibility = false }: Section
               type="button"
               role="radio"
               aria-checked={customKind === kind}
-              onClick={() => setCustomKind(kind)}
+              onClick={() => { setCustomKind(kind); setCustomError(undefined); }}
               className={cn(
                 "h-8 rounded-full px-3 text-sm font-medium transition-colors",
                 customKind === kind ? "bg-ink text-white" : "bg-sunken text-ink-muted hover:text-ink",
@@ -139,22 +155,46 @@ export function HelpSection({ state, setState, showVisibility = false }: Section
             </button>
           ))}
         </div>
-        <div className="mt-3 flex gap-2">
-          <Input
-            aria-label="Describe what you offer"
-            value={custom}
-            maxLength={LIMITS.label}
-            placeholder={customKind === "product" ? "e.g. Kids' cycle, outgrown" : "e.g. Saree draping"}
-            onChange={(e) => setCustom(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addCustom();
-              }
-            }}
-          />
-          <Button variant="secondary" size="icon" className="size-12" aria-label="Add" onClick={addCustom}>
-            <Plus aria-hidden className="size-5" />
+        <div className="mt-4 flex flex-col gap-3">
+          <Field label={fields.name}>
+            {(props) => (
+              <Input {...props} value={draft.label} maxLength={LIMITS.label} placeholder={fields.example}
+                onChange={(e) => setDrafts((d) => ({ ...d, [customKind]: { ...d[customKind], label: e.target.value } }))}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }}
+              />
+            )}
+          </Field>
+          {customKind === "product" && (
+            <Field label="Sell or lend?" optional>
+              {(props) => (
+                <select {...props} value={draft.productAction}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === "" || value === "sell" || value === "lend") {
+                      setDrafts((d) => ({ ...d, product: { ...d.product, productAction: value } }));
+                    }
+                  }}
+                  className="h-12 w-full rounded-xl border border-line-strong bg-surface px-4 text-base text-ink focus:border-primary-500 focus:outline-none focus:ring-4 focus:ring-primary-500/15"
+                >
+                  <option value="">Not specified</option>
+                  <option value="sell">Sell</option>
+                  <option value="lend">Lend</option>
+                </select>
+              )}
+            </Field>
+          )}
+          <Field label={fields.detail} optional>
+            {(props) => (
+              <Input {...props} value={draft.detail} maxLength={customKind === "product" ? LIMITS.note - 14 : LIMITS.note}
+                placeholder={fields.detailExample}
+                onChange={(e) => setDrafts((d) => ({ ...d, [customKind]: { ...d[customKind], detail: e.target.value } }))}
+                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }}
+              />
+            )}
+          </Field>
+          {customError && <p role="alert" className="text-sm font-medium text-danger-700">{customError}</p>}
+          <Button variant="secondary" className="self-start" icon={<Plus aria-hidden className="size-4" />} onClick={addCustom}>
+            Add to my list
           </Button>
         </div>
       </div>
@@ -185,7 +225,7 @@ export function HelpSection({ state, setState, showVisibility = false }: Section
                   className="mt-2 h-11 text-[15px]"
                   value={offering.note}
                   maxLength={LIMITS.note}
-                  placeholder="Optional: timings, price in ₹, who it's for"
+                  placeholder={offering.kind === "service" ? "Optional: availability or price" : offering.kind === "skill" ? "Optional: how you can help" : "Optional: sell or lend, condition"}
                   onChange={(e) =>
                     setState((s) => ({
                       ...s,
@@ -408,6 +448,7 @@ export function PrivacySection({
             setState((s) => ({
               ...s,
               discoverable,
+              previewInCommunitySearch: discoverable && s.previewInCommunitySearch,
               // Keep "only me" items hidden; move the rest with the choice.
               offerings: s.offerings.map((o) =>
                 o.kind === "interest" || o.visibility === "hidden"
@@ -435,6 +476,16 @@ export function PrivacySection({
           }
         />
       </div>
+      {state.discoverable && (
+        <div className="rounded-2xl border border-line bg-surface p-4">
+          <Switch
+            checked={state.previewInCommunitySearch}
+            onChange={(previewInCommunitySearch) => setState((s) => ({ ...s, previewInCommunitySearch }))}
+            label="Include my offerings in community previews without naming me"
+            description="Before an admin approves a search, people may see that this community has relevant offerings. Your name, contact and individual offerings are not shown. Off by default; change this any time."
+          />
+        </div>
+      )}
       <div className="rounded-2xl border border-line bg-surface p-4">
         <Switch
           checked={state.promotionsEnabled !== false}
